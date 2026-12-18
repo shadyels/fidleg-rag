@@ -1,0 +1,6 @@
+# Paid-tier list prices for the "would-be cost" estimate in eval/results.md.
+# Fill ONLY from https://ai.google.dev/gemini-api/docs/pricing and record the date you read it.
+# Leave null if you can't verify: the report then shows tokens only.
+retrieved_on: null
+usd_per_million_tokens:
+  # model_id: {input: null, output: null}
