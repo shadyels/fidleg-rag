@@ -1,3 +1,5 @@
+from types import SimpleNamespace
+
 import pytest
 from google.genai import errors
 
@@ -35,3 +37,22 @@ def test_does_not_retry_client_errors():
     call = _failing([400])
     with pytest.raises(errors.APIError):
         llm.call_with_retry(call, PARAMS, "test")
+
+
+def test_generate_json_second_call_is_cache_hit(tmp_path, monkeypatch):
+    calls = []
+    usage = SimpleNamespace(prompt_token_count=100, candidates_token_count=20, thoughts_token_count=None)
+
+    def fake_generate(**kwargs):
+        calls.append(kwargs)
+        return SimpleNamespace(text='{"status": "answered"}', usage_metadata=usage)
+
+    fake = SimpleNamespace(models=SimpleNamespace(generate_content=fake_generate))
+    monkeypatch.setattr(llm, "client", lambda settings: fake)
+    monkeypatch.setattr(llm, "CACHE_DIR", tmp_path)
+    settings = SimpleNamespace(gen_model="m", params={**PARAMS, "generation": {"temperature": 0.0}})
+    first = llm.generate_json(settings, "sys", "user", "1.0", {"type": "object"})
+    second = llm.generate_json(settings, "sys", "user", "1.0", {"type": "object"})
+    assert len(calls) == 1
+    assert (first["cache_hit"], second["cache_hit"]) == (False, True)
+    assert second["text"] == first["text"] and second["input_tokens"] == 100

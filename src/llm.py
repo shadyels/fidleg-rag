@@ -1,20 +1,23 @@
 """Gemini client wrapper: one client, rate limiting, retries with backoff (spec §8).
 
 Why here and not in each caller: the free tier punishes bursts (HTTP 429). Every API call
-(embeddings now, generation in M2) goes through call_with_retry so the limit is enforced once.
+(embeddings and generation) goes through call_with_retry so the limit is enforced once.
 """
+import hashlib
+import json
 import logging
 import random
 import time
 from typing import Callable, TypeVar
 
 from google import genai
-from google.genai import errors
+from google.genai import errors, types
 
-from src.config import Settings
+from src.config import ROOT, Settings
 
 log = logging.getLogger(__name__)
 T = TypeVar("T")
+CACHE_DIR = ROOT / "data" / "cache" / "llm"
 _client: genai.Client | None = None
 _last_call = 0.0
 
@@ -48,3 +51,38 @@ def call_with_retry(fn: Callable[[], T], params: dict, what: str) -> T:
             delay = min(60, 2 ** attempt) + random.uniform(0, 1)
             log.warning("%s: HTTP %s, retry %d/%d in %.1f s", what, e.code, attempt, rl["max_retries"] - 1, delay)
             time.sleep(delay)
+
+
+def generate_json(settings: Settings, system: str, user: str, prompt_version: str, schema: dict) -> dict:
+    """One JSON-mode generation call, disk-cached (spec §8, EN-01): the same request twice makes
+    one API call. The cache keeps the original token counts and latency so re-runs still report them.
+    Returns {text, input_tokens, output_tokens, thoughts_tokens, latency_s, cache_hit}."""
+    temperature = settings.params["generation"]["temperature"]
+    request = {"model": settings.gen_model, "prompt_version": prompt_version, "system": system,
+               "user": user, "temperature": temperature, "schema": schema}
+    key = hashlib.sha256(json.dumps(request, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+    path = CACHE_DIR / f"{key}.json"
+    if path.exists():
+        out = {**json.loads(path.read_text(encoding="utf-8")), "cache_hit": True}
+    else:
+        def call():
+            start = time.monotonic()  # timed here so the rate-limit wait is not counted as latency
+            r = client(settings).models.generate_content(
+                model=settings.gen_model, contents=user,
+                config=types.GenerateContentConfig(
+                    system_instruction=system, temperature=temperature,
+                    response_mime_type="application/json", response_json_schema=schema))
+            return r, time.monotonic() - start
+
+        r, latency = call_with_retry(call, settings.params, f"generate {settings.gen_model}")
+        u = r.usage_metadata
+        out = {"text": r.text or "", "input_tokens": u.prompt_token_count or 0,
+               "output_tokens": u.candidates_token_count or 0,
+               "thoughts_tokens": u.thoughts_token_count or 0, "latency_s": round(latency, 2)}
+        if out["text"]:  # an empty (e.g. blocked) response is not cached, so a re-run retries it
+            CACHE_DIR.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
+        out["cache_hit"] = False
+    log.info("%s: in=%d out=%d thoughts=%d latency=%.2fs cache_hit=%s", settings.gen_model,
+             out["input_tokens"], out["output_tokens"], out["thoughts_tokens"], out["latency_s"], out["cache_hit"])
+    return out
