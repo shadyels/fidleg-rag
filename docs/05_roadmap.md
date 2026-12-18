@@ -11,7 +11,7 @@ Status: ✅ merged · 🔄 in progress · ⏳ not started · 🛑 owner checkpoi
 - [x] `src/config.py`, `src/check_models.py`
 - [ ] 🛑 Owner runs `python -m src.check_models` and confirms the model IDs
 
-## 🔄 M1: ingest → index — `feat/m1-ingest`
+## 🔄 M1: ingest → index — `feat/m1-ingest`, [PR #2](https://github.com/shadyels/fidleg-rag/pull/2)
 - [x] `src/ingest/download.py`: sources.yaml → `data/raw/`, rejects HTML
 - [x] `parse_rs.py` + `tests/test_parse_rs.py`: Rz 1–31 exactly once, bullet context lines, cover chunk, headers/footers stripped
 - [x] `parse_report.py` + `tests/test_parse_reports.py`: numbered sections, TOC skipped, `numbering="draft"`
