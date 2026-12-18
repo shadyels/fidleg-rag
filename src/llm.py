@@ -48,4 +48,3 @@ def call_with_retry(fn: Callable[[], T], params: dict, what: str) -> T:
             delay = min(60, 2 ** attempt) + random.uniform(0, 1)
             log.warning("%s: HTTP %s, retry %d/%d in %.1f s", what, e.code, attempt, rl["max_retries"] - 1, delay)
             time.sleep(delay)
-    raise AssertionError("unreachable")

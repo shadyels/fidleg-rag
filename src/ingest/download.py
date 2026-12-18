@@ -23,12 +23,12 @@ def raw_path(src: dict) -> Path:
     return RAW_DIR / f"{src['doc_id']}.{EXT[src['format']]}"
 
 
-def download_all(force: bool = False) -> None:
-    """Download each source once; skip files already on disk unless force=True."""
+def download_all() -> None:
+    """Download each source once; skip files already on disk (delete data/raw/ to re-download)."""
     RAW_DIR.mkdir(parents=True, exist_ok=True)
     for src in load_sources():
         path = raw_path(src)
-        if path.exists() and not force:
+        if path.exists():
             continue
         r = requests.get(src["download_url"], timeout=60)
         r.raise_for_status()

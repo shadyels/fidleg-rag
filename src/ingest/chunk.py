@@ -1,6 +1,6 @@
 """Chunk data model and size control: sections from the parsers → Chunks of ≤ ~400 tokens."""
 import re
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 
 from src.ingest.download import load_sources, raw_path
 from src.ingest.parse_akn import parse_akn
@@ -28,9 +28,6 @@ class Chunk:
     def ref_key(self) -> str:
         """Matches the `expected_sources` keys in eval/eval_set.csv."""
         return f"{self.doc_id}:{self.locator}"
-
-    def to_dict(self) -> dict:
-        return asdict(self)
 
 
 def approx_tokens(text: str) -> int:

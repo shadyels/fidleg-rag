@@ -13,7 +13,7 @@ def test_long_text_split_at_paragraphs_with_overlap():
     assert len(parts) > 1
     assert all(approx_tokens(p) <= 400 + 50 for p in parts)
     assert parts[1].split("\n\n")[0] in parts[0]  # the overlap is the previous part's tail
-    assert all("Absatz 5." in p for p in parts[-1:])
+    assert "Absatz 5." in parts[-1]
 
 
 def test_oversized_paragraph_without_sentences_still_split():

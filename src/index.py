@@ -10,6 +10,7 @@ import re
 import subprocess
 import unicodedata
 from collections import Counter
+from dataclasses import asdict
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -65,7 +66,7 @@ def embed_texts(texts: list[str], settings: Settings, task_type: str, dim: int) 
 def save_index(chunks: list[Chunk], embeddings: np.ndarray, out_dir: Path, info: dict) -> dict:
     """Write chunks.parquet, embeddings.npy, bm25.pkl and manifest.json; return the manifest."""
     out_dir.mkdir(parents=True, exist_ok=True)
-    pd.DataFrame([c.to_dict() for c in chunks]).to_parquet(out_dir / "chunks.parquet", index=False)
+    pd.DataFrame([asdict(c) for c in chunks]).to_parquet(out_dir / "chunks.parquet", index=False)
     np.save(out_dir / "embeddings.npy", embeddings.astype(np.float32))
     bm25 = BM25Okapi([tokenize(c.heading + " " + c.text) for c in chunks])
     (out_dir / "bm25.pkl").write_bytes(pickle.dumps(bm25))

@@ -66,7 +66,7 @@ def parse_akn(xml_path: Path, expected_date: str | None = None) -> tuple[list[di
         heading_el = art.find("a:heading", NS)
         heading = f"{num} {_text(heading_el)}" if heading_el is not None else num
         locator = "Art" + re.sub(r"[^0-9a-z]", "", num.removeprefix("Art."))
-        paras = _blocks(art, {"paragraph"}) or [_text(art)]
+        paras = _blocks(art, {"paragraph"})
         sections.append({"locator": locator, "heading": heading, "text": "\n\n".join(paras), "page": None})
 
     for doc in tree.iterfind(".//a:components/a:component/a:doc[@name='annex']", NS):
