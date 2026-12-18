@@ -16,9 +16,9 @@ Status: ✅ merged · 🔄 in progress · ⏳ not started · 🛑 owner checkpoi
 - [x] `parse_rs.py` + `tests/test_parse_rs.py`: Rz 1–31 exactly once, bullet context lines, cover chunk, headers/footers stripped
 - [x] `parse_report.py` + `tests/test_parse_reports.py`: numbered sections, TOC skipped, `numbering="draft"`
 - [x] `parse_akn.py` + `tests/test_parse_akn.py`: articles, no `authorialNote`, `Anhang<n>`, version date checked
-- [ ] `chunk.py`: Chunk dataclass, ~400/50 token split, chunk IDs
+- [x] `chunk.py`: Chunk dataclass, ~400/50 token split, chunk IDs
 - [ ] `src/index.py` + `src/ingest/__main__.py`: cached embeddings, L2-normalised, BM25, manifest (needs the confirmed `EMBED_MODEL`)
-- [ ] `tests/test_eval_keys.py`: every `expected_sources` key resolves
+- [x] `tests/test_eval_keys.py`: every `expected_sources` key resolves
 - [ ] Gate: `pytest -q` green, chunk counts per document printed
 
 ## ⏳ M2: retrieval + generation — `feat/m2-generate`
