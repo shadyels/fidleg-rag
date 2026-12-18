@@ -13,7 +13,7 @@ Status: ✅ merged · 🔄 in progress · ⏳ not started · 🛑 owner checkpoi
 
 ## 🔄 M1: ingest → index — `feat/m1-ingest`
 - [x] `src/ingest/download.py`: sources.yaml → `data/raw/`, rejects HTML
-- [ ] `parse_rs.py` + `tests/test_parse_rs.py`: Rz 1–31 exactly once, bullet context lines, cover chunk, headers/footers stripped
+- [x] `parse_rs.py` + `tests/test_parse_rs.py`: Rz 1–31 exactly once, bullet context lines, cover chunk, headers/footers stripped
 - [ ] `parse_report.py` + `tests/test_parse_reports.py`: numbered sections, TOC skipped, `numbering="draft"`
 - [ ] `parse_akn.py` + `tests/test_parse_akn.py`: articles, no `authorialNote`, `Anhang<n>`, version date checked
 - [ ] `chunk.py`: Chunk dataclass, ~400/50 token split, chunk IDs
