@@ -1,0 +1,29 @@
+import numpy as np
+import pytest
+
+from src import retrieve
+from src.config import load_settings
+from src.index import l2_normalize, load_index, save_index
+from src.retrieve import hybrid, rrf
+from tests.test_index import _chunk
+
+
+def test_rrf_ordering():
+    # "b" is 2nd and 1st → highest; "a" is 1st in one list only; "d" 3rd in one list only
+    scores = rrf([["a", "b", "c"], ["b", "c", "d"]], k=60)
+    assert sorted(scores, key=lambda x: -scores[x]) == ["b", "c", "a", "d"]
+    assert scores["b"] == pytest.approx(1 / 62 + 1 / 61)
+
+
+def test_hybrid_returns_k_unique_chunks(tmp_path, monkeypatch):
+    texts = ["Retrozessionen offenlegen", "Kosten und Gebühren", "Retrozessionen: Bandbreite der Retrozessionen",
+             "Risikoaufklärung", "Angemessenheit prüfen"]
+    emb = l2_normalize(np.random.default_rng(0).normal(size=(5, 8)))
+    save_index([_chunk(i, t) for i, t in enumerate(texts, 1)], emb, tmp_path, {"dimension": 8})
+    index = load_index(tmp_path)
+    monkeypatch.setattr(retrieve, "embed_query", lambda q, s, dim: emb[2])  # no API call
+    hits = hybrid("Retrozessionen", 3, index, load_settings())
+    ids = [h.chunk.chunk_id for h in hits]
+    assert len(ids) == 3 == len(set(ids))
+    assert [h.rank for h in hits] == [1, 2, 3]
+    assert ids[0] == "RS:Rz3#0"  # top in dense (it is the query vector) and in BM25
