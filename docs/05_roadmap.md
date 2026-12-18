@@ -11,7 +11,7 @@ Status: ✅ merged · 🔄 in progress · ⏳ not started · 🛑 owner checkpoi
 - [x] `src/config.py`, `src/check_models.py`
 - [ ] 🛑 Owner runs `python -m src.check_models` and confirms the model IDs
 
-## 🔄 M1: ingest → index — `feat/m1-ingest`, [PR #2](https://github.com/shadyels/fidleg-rag/pull/2)
+## ✅ M1: ingest → index — `feat/m1-ingest`, [PR #2](https://github.com/shadyels/fidleg-rag/pull/2)
 - [x] `src/ingest/download.py`: sources.yaml → `data/raw/`, rejects HTML
 - [x] `parse_rs.py` + `tests/test_parse_rs.py`: Rz 1–31 exactly once, bullet context lines, cover chunk, headers/footers stripped
 - [x] `parse_report.py` + `tests/test_parse_reports.py`: numbered sections, TOC skipped, `numbering="draft"`
@@ -22,11 +22,11 @@ Status: ✅ merged · 🔄 in progress · ⏳ not started · 🛑 owner checkpoi
 - [x] `tests/test_eval_keys.py`: every `expected_sources` key resolves
 - [x] Gate: `pytest -q` green (32 passed), chunk counts printed: RS 32, ERL 47, ANH 54, FIDLEG 103, FIDLEV 237 = 473
 
-## ⏳ M2: retrieval + generation — `feat/m2-generate`
-- [ ] `src/retrieve.py` (`dense`, `bm25`, `hybrid` with RRF k=60) + `tests/test_retrieve.py`
-- [ ] `src/llm.py`: disk cache, rate limit, backoff on 429/5xx, per-call token/latency log
-- [ ] `src/generate.py`: prompt + `<sources>` block, JSON output, citation validation, R0 mode + `tests/test_generate.py`
-- [ ] Gate: Q04 and Q18 answered from the CLI with valid citations; `pytest -m api` passes
+## 🔄 M2: retrieval + generation — `feat/m2-generate`
+- [x] `src/retrieve.py` (`dense`, `bm25`, `hybrid` with RRF k=60) + `tests/test_retrieve.py`
+- [x] `src/llm.py`: disk cache, rate limit, backoff on 429/5xx, per-call token/latency log
+- [x] `src/generate.py`: prompt + `<sources>` block, JSON output, citation validation, R0 = all chunks as sources + `tests/test_generate.py` (R0 token check + fallback in M4)
+- [ ] 🛑 Gate: Q04 and Q18 answered from the CLI with valid citations; `pytest -m api` passes — waiting for model confirmation + `data/index/`
 
 ## ⏳ M3: Streamlit app — `feat/m3-app`
 - [ ] `src/app.py` per spec §10: disclaimer, example buttons, status badge, `[S#]` labels, Quellen expander, sidebar
