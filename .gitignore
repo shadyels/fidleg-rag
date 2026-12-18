@@ -221,3 +221,10 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Project data (raw downloads, caches, sensitivity index, eval runs)
+data/raw/
+data/cache/
+data/index_3072/
+eval/runs/*
+!eval/runs/.gitkeep
