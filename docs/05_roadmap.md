@@ -1,12 +1,50 @@
 # Roadmap: build progress
 
-Implementation of [04_build_spec.md](04_build_spec.md) §13. One branch and one PR per phase, each branch cut from the previous one; the owner merges. Ticked when the phase's PR is opened.
+Implementation of [04_build_spec.md](04_build_spec.md) §13. One branch and one PR per phase, each branch cut from `main` after the previous PR is merged; the owner merges, nothing is pushed to `main` directly. A step is ticked when it is committed; a phase is ticked when its PR is merged.
 
-- [x] **Phase 0: housekeeping + Step 0** (`feat/scaffolding`): scaffolding committed, `.env.example`, `.gitignore`, venv (Python 3.13.5), `src/config.py`, `src/check_models.py`, versions pinned
-  - [ ] Owner runs `python -m src.check_models` and confirms the model IDs (**owner checkpoint**)
-- [ ] **M1: ingest → index** (`feat/m1-ingest`): download, RS / report / AKN parsers with tests, chunking, embeddings + BM25 index, `test_eval_keys`
-- [ ] **M2: retrieval + generation** (`feat/m2-generate`): `retrieve.py`, `llm.py`, `generate.py`; Q04 and Q18 answered with valid citations from the CLI
-- [ ] **M3: Streamlit app** (`feat/m3-app`): `src/app.py` runs locally with sources panel and disclaimer
-- [ ] **M3b: sensitivity check** (`feat/m3b-sensitivity`): table + decision rule §9a; parameters frozen (**owner checkpoint**)
-- [ ] **M4: full evaluation** (`feat/m4-eval`): `run_eval --config all`, `report.py` tables
-- [ ] **M5/M6 prep: write-up** (`feat/m6-writeup`): `results.md` §1–4, README data placeholders, spot-check CSV, secrets check; deployment is the owner's decision
+Status: ✅ merged · 🔄 in progress · ⏳ not started · 🛑 owner checkpoint
+
+## ✅ Phase 0: housekeeping + Step 0 — `feat/scaffolding`, [PR #1](https://github.com/shadyels/fidleg-rag/pull/1)
+- [x] Scaffolding docs committed as-is
+- [x] `.env.example`, `.gitignore` (raw data, caches, 3072 index, eval runs)
+- [x] venv (Python 3.13.5), both requirements files installed and pinned
+- [x] `src/config.py`, `src/check_models.py`
+- [ ] 🛑 Owner runs `python -m src.check_models` and confirms the model IDs
+
+## 🔄 M1: ingest → index — `feat/m1-ingest`, [PR #2](https://github.com/shadyels/fidleg-rag/pull/2)
+- [x] `src/ingest/download.py`: sources.yaml → `data/raw/`, rejects HTML
+- [x] `parse_rs.py` + `tests/test_parse_rs.py`: Rz 1–31 exactly once, bullet context lines, cover chunk, headers/footers stripped
+- [x] `parse_report.py` + `tests/test_parse_reports.py`: numbered sections, TOC skipped, `numbering="draft"`
+- [x] `parse_akn.py` + `tests/test_parse_akn.py`: articles, no `authorialNote`, `Anhang<n>`, version date checked
+- [x] `chunk.py`: Chunk dataclass, ~400/50 token split, chunk IDs
+- [x] `src/index.py` + `src/ingest/__main__.py` + retry helper in `src/llm.py`: cached embeddings, L2-normalised, BM25, manifest
+- [ ] 🛑 `data/index/` built and committed: blocked until `.env` exists and the model check passes
+- [x] `tests/test_eval_keys.py`: every `expected_sources` key resolves
+- [x] Gate: `pytest -q` green (32 passed), chunk counts printed: RS 32, ERL 47, ANH 54, FIDLEG 103, FIDLEV 237 = 473
+
+## ⏳ M2: retrieval + generation — `feat/m2-generate`
+- [ ] `src/retrieve.py` (`dense`, `bm25`, `hybrid` with RRF k=60) + `tests/test_retrieve.py`
+- [ ] `src/llm.py`: disk cache, rate limit, backoff on 429/5xx, per-call token/latency log
+- [ ] `src/generate.py`: prompt + `<sources>` block, JSON output, citation validation, R0 mode + `tests/test_generate.py`
+- [ ] Gate: Q04 and Q18 answered from the CLI with valid citations; `pytest -m api` passes
+
+## ⏳ M3: Streamlit app — `feat/m3-app`
+- [ ] `src/app.py` per spec §10: disclaimer, example buttons, status badge, `[S#]` labels, Quellen expander, sidebar
+- [ ] Gate: runs locally, screenshot checked
+
+## ⏳ M3b: sensitivity check — `feat/m3b-sensitivity`
+- [ ] `eval/sensitivity.py`: 12 combinations, hit@k, source_recall@k, flips
+- [ ] 🛑 Table + §9a decision rule shown to the owner; parameters frozen after confirmation
+- [ ] `eval/results.md` §8 filled
+
+## ⏳ M4: full evaluation — `feat/m4-eval`
+- [ ] `eval/metrics.py`: hit@k, status, citation validity, Ragas wrapper (or labelled custom judge)
+- [ ] `eval/run_eval.py`: R0 token check + fallback rule, jsonl + run_meta.json
+- [ ] `eval/report.py`: tables §1, §3, §4 + spot-check CSV
+- [ ] Gate: `run_eval --config all` completed; re-run makes 0 new generation calls
+
+## ⏳ M5/M6 prep: write-up — `feat/m6-writeup`
+- [ ] `eval/results.md` §1–4 and README data placeholders filled from the run only
+- [ ] `config/prices.yaml` from the official page (or left null)
+- [ ] `git grep -i "AIza"` empty; DoD checklist in CLAUDE.md checked
+- [ ] 🛑 Deployment (public repo + Streamlit Cloud) decided by the owner

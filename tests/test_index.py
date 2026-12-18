@@ -1,0 +1,30 @@
+import numpy as np
+
+from src.index import l2_normalize, load_index, save_index, tokenize
+from src.ingest.chunk import Chunk
+
+
+def _chunk(i: int, text: str) -> Chunk:
+    return Chunk(f"RS:Rz{i}#0", "RS", f"Rz{i}", "Heading", text, 3, "2024-10-31", "final", "https://x", 5)
+
+
+def test_tokenize_rules():
+    assert tokenize("Rz 29: Straße, Retrozessionen (10 %)") == ["rz", "29", "strasse", "retrozessionen", "10"]
+    assert tokenize("Ｒｚ") == ["rz"]  # NFKC folds full-width letters
+
+
+def test_l2_normalize():
+    m = l2_normalize(np.array([[3.0, 4.0], [0.0, 2.0]]))
+    assert np.allclose(np.linalg.norm(m, axis=1), 1.0)
+
+
+def test_save_load_roundtrip(tmp_path):
+    # 3 chunks: with only 2, BM25Okapi's IDF for a term in 1 of 2 docs is log(1) = 0
+    chunks = [_chunk(1, "Erster Text"), _chunk(2, "Zweiter Text"), _chunk(3, "Dritter Text")]
+    emb = l2_normalize(np.random.default_rng(0).normal(size=(3, 8)))
+    save_index(chunks, emb, tmp_path, {"embed_model": "test", "dimension": 8})
+    loaded = load_index(tmp_path)
+    assert [c.chunk_id for c in loaded["chunks"]] == ["RS:Rz1#0", "RS:Rz2#0", "RS:Rz3#0"]
+    assert np.allclose(loaded["embeddings"], emb)
+    assert loaded["bm25"].get_scores(["zweiter"]).argmax() == 1
+    assert loaded["manifest"]["chunks_per_doc"] == {"RS": 3}
