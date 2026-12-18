@@ -1,0 +1,54 @@
+# Official sources for the corpus. Raw files are downloaded to data/raw/ (git-ignored).
+# Verified 2026-12-18. src/ingest.py must record the actual version date it finds in each file
+# and fail loudly if a download returns HTML instead of the expected format.
+
+sources:
+  - doc_id: RS
+    title: "FINMA-Rundschreiben 2025/2 „Verhaltenspflichten nach FIDLEG/FIDLEV“"
+    short: "RS 2025/2"
+    publisher: FINMA
+    version_date: "2024-10-31"      # adopted; in force 2025-01-01
+    format: pdf
+    numbering: final
+    download_url: "https://www.finma.ch/de/~/media/finma/dokumente/dokumentencenter/myfinma/rundschreiben/finma-rs-2025-02-20241122.pdf?sc_lang=de&hash=B0B038372817C2443D4066505B340890"
+    landing_url: "https://www.finma.ch/de/news/2024/11/20241121-mm-rs-verhaltenspflichten-fidleg/"
+
+  - doc_id: ERL
+    title: "Rundschreiben 2025/2 – Erläuterungen"
+    short: "Erläuterungen"
+    publisher: FINMA
+    version_date: "2024-10-31"
+    format: pdf
+    numbering: draft                # section headings cite draft Rz numbers (e.g. "Rz 25–29")
+    download_url: "https://www.finma.ch/de/~/media/finma/dokumente/dokumentencenter/anhoerungen/abgeschlossene-anhoerungen/20240515-rs-verhaltenspflichten/20241122-erlaeuterungen.pdf?sc_lang=de&hash=5DBA4FF432B178957677659CC07B2048"
+    landing_url: "https://www.finma.ch/de/news/2024/11/20241121-mm-rs-verhaltenspflichten-fidleg/"
+
+  - doc_id: ANH
+    title: "Rundschreiben 2025/2 – Bericht über die Ergebnisse der Anhörung"
+    short: "Anhörungsbericht"
+    publisher: FINMA
+    version_date: "2024-10-31"
+    format: pdf
+    numbering: draft                # the report states that its Rz references follow the consultation version
+    download_url: "https://www.finma.ch/de/~/media/finma/dokumente/dokumentencenter/anhoerungen/abgeschlossene-anhoerungen/20240515-rs-verhaltenspflichten/20241122-anhoerungsbericht.pdf?sc_lang=de&hash=51BE8B52C901E3CF676BB0D02823316B"
+    landing_url: "https://www.finma.ch/de/news/2024/11/20241121-mm-rs-verhaltenspflichten-fidleg/"
+
+  - doc_id: FIDLEG
+    title: "Finanzdienstleistungsgesetz (FIDLEG), SR 950.1"
+    short: "FIDLEG"
+    publisher: "Schweizerische Eidgenossenschaft (Fedlex)"
+    version_date: "2026-10-01"      # consolidated version in force from this date
+    format: akn_xml
+    numbering: final
+    download_url: "https://www.fedlex.admin.ch/filestore/fedlex.data.admin.ch/eli/cc/2019/758/20261001/de/xml/fedlex-data-admin-ch-eli-cc-2019-758-20261001-de-xml-3.xml"
+    landing_url: "https://www.fedlex.admin.ch/eli/cc/2019/758/de"
+
+  - doc_id: FIDLEV
+    title: "Finanzdienstleistungsverordnung (FIDLEV), SR 950.11"
+    short: "FIDLEV"
+    publisher: "Schweizerische Eidgenossenschaft (Fedlex)"
+    version_date: "2022-01-01"
+    format: akn_xml
+    numbering: final
+    download_url: "https://www.fedlex.admin.ch/filestore/fedlex.data.admin.ch/eli/cc/2019/759/20220101/de/xml/fedlex-data-admin-ch-eli-cc-2019-759-20220101-de-xml-9.xml"
+    landing_url: "https://www.fedlex.admin.ch/eli/cc/2019/759/de"

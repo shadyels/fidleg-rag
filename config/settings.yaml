@@ -1,0 +1,29 @@
+# Parameters (no secrets). Changing any of these requires a new evaluation run.
+# These are STARTING VALUES chosen by judgement, not tuned. Only rrf_k=60 comes from the
+# literature (Cormack, Clarke & Buettcher, SIGIR 2009). top_k and output_dimensionality are
+# checked by eval/sensitivity.py (build spec §9a) and then frozen before R0/R1/R2.
+chunking:
+  max_tokens: 400
+  overlap_tokens: 50
+embeddings:
+  output_dimensionality: 768
+  batch_size: 20
+retrieval:
+  top_k: 8
+  candidates_per_retriever: 30   # hybrid: top-N from BM25 and from dense before fusion
+  rrf_k: 60
+generation:
+  temperature: 0.0
+  prompt_file: prompts/system_prompt.md
+rate_limit:
+  min_seconds_between_calls: 4
+  max_retries: 6
+eval:
+  configs: [R0, R1, R2]
+  r0_fallback_docs: [RS, ERL, ANH]  # used only if the full corpus exceeds token limits
+sensitivity:                       # retrieval-only check, build spec §9a
+  top_k_values: [4, 8, 12]
+  output_dimensionalities: [768, 3072]
+  retrievers: [dense, hybrid]
+  min_hit_gain_questions: 2          # decision rule: switch only if hybrid hit@k improves by >= 2 of 28
+  min_source_recall_gain: 0.05       # ... or source_recall@k improves by >= 0.05

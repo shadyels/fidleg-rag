@@ -1,0 +1,10 @@
+# App runtime (keep small for Streamlit Community Cloud).
+# Claude Code: after Step 0, replace ">=" with the exact installed versions (pip freeze).
+google-genai>=1.0
+streamlit>=1.40
+numpy>=1.26
+pandas>=2.2
+pyarrow>=15
+rank-bm25>=0.2.2
+python-dotenv>=1.0
+pyyaml>=6.0
