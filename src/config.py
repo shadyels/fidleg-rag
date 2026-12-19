@@ -19,6 +19,7 @@ class Settings:
     gen_model: str
     judge_model: str
     embed_model: str
+    gen_thinking_level: str  # minimal|low|medium|high|xhigh; "" = the model's default
     params: dict  # the parsed config/settings.yaml, sections as in the file
 
 
@@ -43,5 +44,6 @@ def load_settings(settings_file: Path = ROOT / "config" / "settings.yaml") -> Se
         gen_model=_secret("GEN_MODEL"),
         judge_model=_secret("JUDGE_MODEL"),
         embed_model=_secret("EMBED_MODEL"),
+        gen_thinking_level=_secret("GEN_THINKING_LEVEL"),
         params=yaml.safe_load(settings_file.read_text(encoding="utf-8")),
     )

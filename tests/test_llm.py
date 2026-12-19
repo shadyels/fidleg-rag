@@ -50,9 +50,16 @@ def test_generate_json_second_call_is_cache_hit(tmp_path, monkeypatch):
     fake = SimpleNamespace(models=SimpleNamespace(generate_content=fake_generate))
     monkeypatch.setattr(llm, "client", lambda settings: fake)
     monkeypatch.setattr(llm, "CACHE_DIR", tmp_path)
-    settings = SimpleNamespace(gen_model="m", params={**PARAMS, "generation": {"temperature": 0.0}})
+    settings = SimpleNamespace(gen_model="m", gen_thinking_level="low",
+                               params={**PARAMS, "generation": {"temperature": 0.0}})
     first = llm.generate_json(settings, "sys", "user", "1.0", {"type": "object"})
     second = llm.generate_json(settings, "sys", "user", "1.0", {"type": "object"})
     assert len(calls) == 1
     assert (first["cache_hit"], second["cache_hit"]) == (False, True)
     assert second["text"] == first["text"] and second["input_tokens"] == 100
+    assert calls[0]["config"].thinking_config.thinking_level == "LOW"
+
+    # another thinking level is another request: it must not reuse the cached answer
+    third = llm.generate_json(SimpleNamespace(**{**vars(settings), "gen_thinking_level": "high"}),
+                              "sys", "user", "1.0", {"type": "object"})
+    assert len(calls) == 2 and third["cache_hit"] is False
