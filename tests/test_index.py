@@ -1,6 +1,6 @@
 import numpy as np
 
-from src.index import l2_normalize, load_index, save_index, tokenize
+from src.index import l2_normalize, load_index, save_index, search_text, tokenize
 from src.ingest.chunk import Chunk
 
 
@@ -28,3 +28,18 @@ def test_save_load_roundtrip(tmp_path):
     assert np.allclose(loaded["embeddings"], emb)
     assert loaded["bm25"].get_scores(["zweiter"]).argmax() == 1
     assert loaded["manifest"]["chunks_per_doc"] == {"RS": 3}
+
+
+def test_search_text_prefixes_only_rs_margin_numbers():
+    other = Chunk("FIDLEG:Art8#0", "FIDLEG", "Art8", "Art. 8", "Text", None, "2024-01-01", "final", "https://x", 1)
+    assert search_text(other) == "Art. 8\nText"
+    assert search_text(_chunk(24, "Text")) == "Rz 24 · Heading\nText"
+
+
+def test_committed_index_makes_margin_numbers_searchable():
+    # Q21 asks "Was regelt Rz 24 …?": the shipped BM25 index must hold "rz" and the number for each Rz chunk
+    index = load_index()
+    rz = [(i, c) for i, c in enumerate(index["chunks"]) if c.doc_id == "RS" and c.locator.startswith("Rz")]
+    assert len(rz) == 31
+    for i, c in rz:
+        assert {"rz", c.locator[2:]} <= index["bm25"].doc_freqs[i].keys(), c.chunk_id
