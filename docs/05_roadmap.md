@@ -56,16 +56,15 @@ Owner decisions 2026-12-19. Parameters are not frozen yet (that happens after M3
 
 ## ⏳ M4: full evaluation — `feat/m4-eval`
 - [ ] NVIDIA judge, decided in the model switch above:
-  - `JUDGE_MODEL=nvidia/nemotron-3-ultra-550b-a55b` in `.env`.
-  - A way to choose the provider. Proposed: `JUDGE_PROVIDER=nvidia` (🛑 owner decides).
+  - `JUDGE_MODEL=nvidia/nemotron-3-ultra-550b-a55b` in `.env`. The judge always goes to NVIDIA, so no provider variable.
   - `NVIDIA_API_KEY` is already in the owner's `.env`. It is only needed for the evaluation, not on Streamlit Cloud.
 - [ ] NVIDIA judge client:
   - `requests` POST to `https://integrate.api.nvidia.com/v1/chat/completions` (OpenAI-compatible), with `response_format` set to `json_schema`.
-  - Disk-cached and rate-limited like `src/llm.py`, with an explicit timeout: Kimi didn't answer within 300 s.
+  - Disk-cached and rate-limited like `src/llm.py`, with an explicit timeout (`requests` waits forever by default).
   - No new dependency: `requests` is already pinned in `requirements-eval.txt`.
-- [ ] `src/check_models.py` sends the `JUDGE_MODEL` test call to NVIDIA. `.env.example` gets `JUDGE_MODEL`, the provider variable and `NVIDIA_API_KEY`.
+- [ ] `src/check_models.py` sends the `JUDGE_MODEL` test call to NVIDIA. `.env.example` gets the new `JUDGE_MODEL` and `NVIDIA_API_KEY`.
 - [ ] Ragas with this judge: check Ragas 0.4.4's support for OpenAI-compatible models. If it doesn't work, use the custom judge (spec §9) and label it in the results.
-- [ ] Proposed: report judge–human agreement from the M5 spot-check next to the judge scores, because the judge and generator are different models.
+- [ ] Optional: report judge–human agreement from the M5 spot-check next to the judge scores, because the judge and generator are different models.
 - [ ] Budget: 96 Helium generation calls at 20 RPD means a run over several days. The run is resumable through the disk cache.
 - [ ] `eval/metrics.py`: hit@k, status, citation validity, Ragas wrapper (or labelled custom judge)
 - [ ] `eval/run_eval.py`: R0 token check + fallback rule, jsonl + run_meta.json
