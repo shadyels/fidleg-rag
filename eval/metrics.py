@@ -3,6 +3,7 @@ Ragas judge scores. Ragas and openai are imported inside the judge functions, so
 and the sensitivity check don't need them."""
 import asyncio
 import math
+from typing import Callable
 
 from src.config import NVIDIA_BASE_URL, ROOT, Settings
 
@@ -44,7 +45,28 @@ def citation_valid(gen: dict) -> bool:
     return gen["status"] == "answered" and bool(gen["citations"]) and not gen["invalid_citations"]
 
 
-def judge_llm(settings: Settings):
+def _answers(model: str, api_key: str) -> bool:
+    """One tiny call (the check_models test call): does this judge answer right now?"""
+    from src.check_models import check_judge
+    try:
+        check_judge(model, api_key)
+        return True
+    except Exception:  # HTTP error, timeout, missing key: all mean "not usable now"
+        return False
+
+
+def choose_judge(settings: Settings, is_up: Callable[[str], bool] | None = None) -> str:
+    """One judge per run, so R0, R1 and R2 are graded by the same model: JUDGE_MODEL if it answers
+    a tiny call now; otherwise JUDGE_FALLBACK_MODEL if one is set; otherwise JUDGE_MODEL anyway, and
+    its failures are recorded per sample. The fallback itself is not pre-checked: if it fails too,
+    the per-sample errors show it the same way."""
+    is_up = is_up or (lambda m: _answers(m, settings.nvidia_api_key))
+    if not settings.judge_fallback_model or is_up(settings.judge_model):
+        return settings.judge_model
+    return settings.judge_fallback_model
+
+
+def judge_llm(settings: Settings, model: str):
     """The Ragas judge on NVIDIA's OpenAI-compatible endpoint, disk-cached (a re-run makes no judge
     calls). One cache folder per judge model: Ragas' cache key holds the prompt but not the model,
     so a shared folder would serve one judge's verdicts as another's. max_tokens is high because reasoning tokens count against it:
@@ -57,8 +79,8 @@ def judge_llm(settings: Settings):
     # ponytail: no explicit rate limit: sequential calls stay far below NVIDIA's 40 requests/min (owner, 2026-12-19),
     # and the openai client backs off on 429. Add spacing if NVIDIA 429s.
     client = AsyncOpenAI(base_url=NVIDIA_BASE_URL, api_key=settings.nvidia_api_key, timeout=300, max_retries=3)
-    return llm_factory(settings.judge_model, client=client, max_tokens=16384,
-                       cache=DiskCacheBackend(str(ROOT / "data" / "cache" / "ragas" / settings.judge_model.replace("/", "_"))))
+    return llm_factory(model, client=client, max_tokens=16384,
+                       cache=DiskCacheBackend(str(ROOT / "data" / "cache" / "ragas" / model.replace("/", "_"))))
 
 
 def ragas_scores(llm, question: str, answer: str, contexts: list[str], reference: str,

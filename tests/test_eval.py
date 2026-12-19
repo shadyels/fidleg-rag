@@ -1,7 +1,8 @@
 """Offline checks for the M4 evaluation logic: no API calls, no judge."""
-from eval.metrics import citation_valid, status_correct
+from eval.metrics import choose_judge, citation_valid, status_correct
 from eval.report import section3, section4
 from eval.run_eval import judge_contexts, r0_decision
+from src.config import Settings
 from src.ingest.chunk import Chunk
 
 
@@ -57,3 +58,18 @@ def test_report_cells_from_a_toy_run():
     s4 = section4(rows)
     assert "| fact_circular | 2 | 1/2 | 0.90 (n=1) | n/a | 1/2 |" in s4
     assert "| not_covered / advice / ambiguous | 1 | n/a | n/a | n/a | 1/1 |" in s4
+
+
+def _settings(fallback: str) -> Settings:
+    return Settings(google_api_key="", nvidia_api_key="", gen_model="g", judge_model="ultra",
+                    judge_fallback_model=fallback, embed_model="e", gen_thinking_level="", params={})
+
+
+def test_one_judge_per_run_fallback_only_when_set_and_primary_down():
+    asked = []
+    up = lambda m: asked.append(m) or True
+    down = lambda m: asked.append(m) or False
+    assert choose_judge(_settings("vl"), up) == "ultra"
+    assert choose_judge(_settings("vl"), down) == "vl"
+    assert choose_judge(_settings(""), down) == "ultra"   # empty = no fallback
+    assert asked == ["ultra", "ultra"]                     # no fallback set: no health check at all

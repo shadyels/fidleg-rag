@@ -38,7 +38,8 @@ def section1(meta: dict, n_reviewed: int, n_questions: int) -> str:
     rows = [
         ("Run ID / date", f"{meta['run_id']} / {meta['date'][:10]}"),
         ("Generation model", f"{meta['gen_model']} (thinking level: {meta['gen_thinking_level'] or 'default'})"),
-        ("Judge model (Ragas)", meta["judge_model"]),
+        ("Judge model (Ragas)", meta["judge_model"] + (f" (fallback: {meta['judge_primary']} did not answer at the "
+                                                        "start of the run)" if meta.get("judge_fallback_used") else "")),
         ("Embedding model / dimensions", f"{meta['embed_model']} / {meta['embed_dim']}"),
         ("System prompt version", f"{meta['prompt_version']} (hash {meta['prompt_hash'][:12]})"),
         ("Corpus", f"RS 2025/2 ({v['RS']}) · ERL ({v['ERL']}) · ANH ({v['ANH']}) · FIDLEG (as of {v['FIDLEG']}) "

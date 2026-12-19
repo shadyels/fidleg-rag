@@ -20,6 +20,7 @@ class Settings:
     nvidia_api_key: str = field(repr=False)  # evaluation judge only; not needed on Streamlit Cloud
     gen_model: str
     judge_model: str
+    judge_fallback_model: str  # "" = no fallback; used for a whole run if JUDGE_MODEL doesn't answer
     embed_model: str
     gen_thinking_level: str  # minimal|low|medium|high|xhigh; "" = the model's default
     params: dict  # the parsed config/settings.yaml, sections as in the file
@@ -46,6 +47,7 @@ def load_settings(settings_file: Path = ROOT / "config" / "settings.yaml") -> Se
         nvidia_api_key=_secret("NVIDIA_API_KEY"),
         gen_model=_secret("GEN_MODEL"),
         judge_model=_secret("JUDGE_MODEL"),
+        judge_fallback_model=_secret("JUDGE_FALLBACK_MODEL"),
         embed_model=_secret("EMBED_MODEL"),
         gen_thinking_level=_secret("GEN_THINKING_LEVEL"),
         params=yaml.safe_load(settings_file.read_text(encoding="utf-8")),

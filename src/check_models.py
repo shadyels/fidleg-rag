@@ -60,11 +60,14 @@ def main() -> int:
         except errors.APIError as e:  # message comes from the API; it never contains the key
             ok = False
             print(f"  FAIL  {var}={model}: HTTP {e.code} {e.message}")
-    try:
-        print(f"  OK    JUDGE_MODEL={s.judge_model} (NVIDIA): {check_judge(s.judge_model, s.nvidia_api_key)}")
-    except Exception as e:  # requests errors, missing key or HTTP error; the text never holds the key
-        ok = False
-        print(f"  FAIL  JUDGE_MODEL={s.judge_model} (NVIDIA): {e}")
+    judges = [("JUDGE_MODEL", s.judge_model)] + ([("JUDGE_FALLBACK_MODEL", s.judge_fallback_model)]
+                                                  if s.judge_fallback_model else [])
+    for var, model in judges:
+        try:
+            print(f"  OK    {var}={model} (NVIDIA): {check_judge(model, s.nvidia_api_key)}")
+        except Exception as e:  # requests errors, missing key or HTTP error; the text never holds the key
+            ok = False
+            print(f"  FAIL  {var}={model} (NVIDIA): {e}")
     return 0 if ok else 1
 
 

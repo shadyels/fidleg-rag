@@ -15,7 +15,7 @@ import sys
 from datetime import datetime, timezone
 from importlib.metadata import version
 
-from eval.metrics import citation_valid, hit_at_k, judge_llm, ragas_scores, status_correct
+from eval.metrics import choose_judge, citation_valid, hit_at_k, judge_llm, ragas_scores, status_correct
 from src.config import ROOT, Settings, load_settings
 from src.generate import cited_ids, format_sources, generate, load_prompt
 from src.index import load_index
@@ -129,16 +129,19 @@ def main() -> int:
     run_dir = ROOT / "eval" / "runs" / run_id
     run_dir.mkdir(parents=True)
     _, prompt_version, prompt_hash = load_prompt(ROOT / settings.params["generation"]["prompt_file"])
+    judge = choose_judge(settings)
+    print(f"Judge: {judge}" + (f" (fallback: {settings.judge_model} did not answer)" if judge != settings.judge_model else ""))
     meta = {
         "run_id": run_id, "date": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "git_commit": subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, cwd=ROOT).stdout.strip(),
-        "gen_model": settings.gen_model, "judge_model": settings.judge_model, "embed_model": settings.embed_model,
+        "gen_model": settings.gen_model, "judge_model": judge,
+        "judge_primary": settings.judge_model, "judge_fallback_used": judge != settings.judge_model, "embed_model": settings.embed_model,
         "gen_thinking_level": settings.gen_thinking_level, "embed_dim": index["manifest"]["dimension"],
         "prompt_version": prompt_version, "prompt_hash": prompt_hash, "params": settings.params,
         "index_manifest": index["manifest"], "packages": {p: version(p) for p in PACKAGES},
         "r0_decision": r0, "ragas_metrics": RAGAS_METRICS, "configs": configs, "new_generation_calls": {},
     }
-    llm = judge_llm(settings)
+    llm = judge_llm(settings, judge)
     for config in configs:
         # R0: at most tpm // tokens whole prompts per minute (+1 s margin), else a 60 s window can
         # hold one prompt too many and 429. The cache key ignores rate_limit, so answers stay cached.
