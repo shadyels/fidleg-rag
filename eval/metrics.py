@@ -70,7 +70,8 @@ def judge_llm(settings: Settings, model: str):
     """The Ragas judge on NVIDIA's OpenAI-compatible endpoint, disk-cached (a re-run makes no judge
     calls). One cache folder per judge model: Ragas' cache key holds the prompt but not the model,
     so a shared folder would serve one judge's verdicts as another's. max_tokens is high because reasoning tokens count against it:
-    at 4096, nemotron-3.5-lightning ran out before the JSON on all three metrics (M4a probe)."""
+    at 4096, nemotron-3.5-lightning ran out before the JSON on all three metrics (M4a probe); at 16384,
+    nemotron-3.5-super-vl ran out once (Q06, answer correctness)."""
     from openai import AsyncOpenAI
     from ragas.cache import DiskCacheBackend
     from ragas.llms import llm_factory
@@ -79,7 +80,7 @@ def judge_llm(settings: Settings, model: str):
     # ponytail: no explicit rate limit: sequential calls stay far below NVIDIA's 40 requests/min (owner, 2026-12-19),
     # and the openai client backs off on 429. Add spacing if NVIDIA 429s.
     client = AsyncOpenAI(base_url=NVIDIA_BASE_URL, api_key=settings.nvidia_api_key, timeout=300, max_retries=3)
-    return llm_factory(model, client=client, max_tokens=16384,
+    return llm_factory(model, client=client, max_tokens=32768,
                        cache=DiskCacheBackend(str(ROOT / "data" / "cache" / "ragas" / model.replace("/", "_"))))
 
 

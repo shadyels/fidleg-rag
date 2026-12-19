@@ -33,8 +33,10 @@ def test_status_and_citation_rules():
 def test_r0_judge_sees_only_cited_sources_rag_sees_all():
     sources = [_chunk(i) for i in range(1, 6)]
     gen = _gen(citations=("S2", "S9"), invalid=("S9",), answer="Siehe [S4].")
-    assert judge_contexts("R0", gen, sources) == ["text 2", "text 4"]  # S9 was not supplied: skipped
-    assert judge_contexts("R2", gen, sources) == [f"text {i}" for i in range(1, 6)]
+    r0 = judge_contexts("R0", gen, sources)
+    assert [c.splitlines()[-1] for c in r0] == ["text 2", "text 4"]  # S9 was not supplied: skipped
+    assert r0[0].startswith("doc=RS (FINMA-Rundschreiben 2025/2") and "locator=Rz2" in r0[0]
+    assert [c.splitlines()[-1] for c in judge_contexts("R2", gen, sources)] == [f"text {i}" for i in range(1, 6)]
 
 
 def _row(qid, cat, behavior, status_ok, hit, faith, status="answered", tokens=100, latency=2.0) -> dict:

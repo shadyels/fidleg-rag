@@ -20,6 +20,7 @@ from src.config import ROOT, Settings, load_settings
 from src.generate import cited_ids, format_sources, generate, load_prompt
 from src.index import load_index
 from src.ingest.chunk import Chunk
+from src.ingest.download import load_sources
 from src.llm import call_with_retry, client
 from src.retrieve import dense, hybrid
 
@@ -28,6 +29,7 @@ RETRIEVERS = {"R1": dense, "R2": hybrid}
 PRICE_IN_USD_PER_M = 1.50  # GEN_MODEL Standard input price, owner's estimate 2026-12-19; prices.yaml stays null until M6
 PACKAGES = ["google-genai", "ragas", "openai", "instructor", "rank-bm25"]
 RAGAS_METRICS = ["Faithfulness", "AnswerCorrectness(weights=[1.0, 0.0])", "ContextRecall"]
+TITLES = {s["doc_id"]: s["title"] for s in load_sources()}
 
 
 def load_questions() -> list[dict]:
@@ -62,11 +64,13 @@ def r0_token_check(chunks: list[Chunk], questions: list[dict], settings: Setting
 
 def judge_contexts(config: str, gen: dict, sources: list[Chunk]) -> list[str]:
     """Spec §9: R1/R2 give the judge every supplied source; R0 only the cited ones, otherwise
-    every judge call would carry the whole corpus. Citations outside S1..Sn are skipped."""
-    if config != "R0":
-        return [c.text for c in sources]
-    ids = cited_ids(gen)
-    return [sources[int(s[1:]) - 1].text for s in ids if s not in gen["invalid_citations"]]
+    every judge call would carry the whole corpus. Citations outside S1..Sn are skipped.
+    Each text keeps the source line the generator saw, plus the document's title: without it the
+    judge marks a correct "Rz 31 des FINMA-Rundschreibens 2025/2" as unsupported (owner, 2026-12-19)."""
+    if config == "R0":
+        sources = [sources[int(s[1:]) - 1] for s in cited_ids(gen) if s not in gen["invalid_citations"]]
+    return [f"doc={c.doc_id} ({TITLES[c.doc_id]}) | locator={c.locator} | version={c.version_date} | "
+            f"numbering={c.numbering}\n{c.text}" for c in sources]
 
 
 def run_config(config: str, questions: list[dict], index: dict, settings: Settings, llm, out) -> int:
