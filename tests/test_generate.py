@@ -57,3 +57,9 @@ def test_gate_question_answered_with_valid_citations(qid):
     assert r["citations"] and not r["invalid_citations"]
     expected = row["expected_sources"].split(";")
     assert any(key_matches(rk, e) for rk in r["sources"] for e in expected)
+
+
+def test_wrong_types_do_not_crash():
+    parsed = {"status": "answered", "answer": None, "citations": [["S1"], "S2", 5]}
+    assert validate(parsed, n_sources=2) == (True, ["['S1']", "5"])
+    assert validate({"status": "answered", "citations": "S1, S2"}, 2) == (True, [])

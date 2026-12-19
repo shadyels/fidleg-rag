@@ -10,6 +10,8 @@ import re
 import sys
 from pathlib import Path
 
+from google.genai import errors
+
 from src.config import ROOT, Settings, load_settings
 from src.index import load_index
 from src.ingest.chunk import Chunk
@@ -48,6 +50,11 @@ def format_sources(chunks: list[Chunk], question: str) -> str:
     return "<sources>\n" + "\n".join(blocks) + f"\n</sources>\n\nFrage: {question}"
 
 
+def _list(v) -> list[str]:
+    """A JSON-mode answer can still carry null or a wrong type; treat it as empty, never crash."""
+    return [str(x) for x in v] if isinstance(v, list) else []
+
+
 def parse_output(text: str) -> dict | None:
     """JSON from the model, tolerating a ```json fence. None if it is not a JSON object."""
     m = FENCE.match(text.strip())
@@ -61,11 +68,11 @@ def parse_output(text: str) -> dict | None:
 def validate(parsed: dict, n_sources: int) -> tuple[bool, list[str]]:
     """(status is allowed, invalid citations): every S# in `citations` and in the answer's
     [S…] groups must be one of S1..S{n_sources}."""
-    cited = list(parsed.get("citations") or [])
-    for group in CITATION_GROUP.findall(parsed.get("answer") or ""):
+    cited = _list(parsed.get("citations"))
+    for group in CITATION_GROUP.findall(str(parsed.get("answer") or "")):
         cited += re.findall(r"S\d+", group)
     valid = {f"S{i}" for i in range(1, n_sources + 1)}
-    invalid = list(dict.fromkeys(str(c) for c in cited if c not in valid))
+    invalid = list(dict.fromkeys(c for c in cited if c not in valid))
     return parsed.get("status") in STATUSES, invalid
 
 
@@ -78,9 +85,9 @@ def generate(question: str, sources: list[Chunk], settings: Settings) -> dict:
     parsed = parsed or {}
     return {
         "status": parsed.get("status"),
-        "answer": parsed.get("answer", ""),
-        "citations": parsed.get("citations", []),
-        "clarifying_options": parsed.get("clarifying_options", []),
+        "answer": str(parsed.get("answer") or ""),
+        "citations": _list(parsed.get("citations")),
+        "clarifying_options": _list(parsed.get("clarifying_options")),
         "sources": [c.ref_key for c in sources],
         "parse_error": not parsed,
         "status_valid": status_valid,
@@ -110,14 +117,17 @@ def main() -> int:
     except RuntimeError as e:  # missing GOOGLE_API_KEY (raised by llm.client)
         print(e)
         return 1
+    except errors.APIError as e:  # e.g. 429 after all retries, or a wrong model ID in .env
+        print(f"API error {e.code}: {e.message}")
+        return 1
     print(f"\nstatus: {r['status']}" + ("" if r["status_valid"] else "  (INVALID)")
           + ("  (PARSE ERROR)" if r["parse_error"] else ""))
     print(f"\n{r['answer'] or r['raw']}\n")
     for opt in r["clarifying_options"]:
         print(f"  - {opt}")
+    refs = {f"S{i}": c.ref_key for i, c in enumerate(sources, 1)}
     for s in dict.fromkeys(r["citations"]):
-        i = int(s[1:]) if re.fullmatch(r"S\d+", str(s)) else 0
-        print(f"  [{s}] → {sources[i - 1].ref_key if 1 <= i <= len(sources) else '??'}")
+        print(f"  [{s}] → {refs.get(s, '??')}")
     if r["invalid_citations"]:
         print(f"invalid citations: {', '.join(r['invalid_citations'])}")
     print(f"\ntokens in={r['input_tokens']} out={r['output_tokens']} thoughts={r['thoughts_tokens']} "

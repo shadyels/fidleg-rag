@@ -81,7 +81,9 @@ def generate_json(settings: Settings, system: str, user: str, prompt_version: st
                "thoughts_tokens": u.thoughts_token_count or 0, "latency_s": round(latency, 2)}
         if out["text"]:  # an empty (e.g. blocked) response is not cached, so a re-run retries it
             CACHE_DIR.mkdir(parents=True, exist_ok=True)
-            path.write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
+            tmp = path.with_suffix(".tmp")  # write then rename: an interrupted run leaves no corrupt entry
+            tmp.write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
+            tmp.replace(path)
         out["cache_hit"] = False
     log.info("%s: in=%d out=%d thoughts=%d latency=%.2fs cache_hit=%s", settings.gen_model,
              out["input_tokens"], out["output_tokens"], out["thoughts_tokens"], out["latency_s"], out["cache_hit"])
