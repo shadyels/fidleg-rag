@@ -85,7 +85,12 @@ Owner decisions 2026-12-19: generation on the paid Gemini tier; judge `nvidia/ne
   - Observation for M5: **Q21** (version trap) came back `not_covered` in R1 and R2; R0 answered it. Not analysed yet.
   - `eval/runs/20261219-171836/`: a partial R0 run (24 rows, all cache hits, no `run_meta.json`) of unknown origin. Not used; can be deleted.
   - Generation answers are only in `data/cache/llm/` (96 files, git-ignored). Deleting it means paying again for a re-run: keep a copy.
-- [ ] Judge run. Ultra returned HTTP 400 "DEGRADED function cannot be invoked" all afternoon; `nemotron-3.5-lightning` on the same key returned 200, so it is NVIDIA's deployment, not our quota (NVIDIA free tier: 40 requests/min, per the owner). From 18:20 a temporary script checks Ultra hourly (max 24), runs the one-sample Ragas probe as the M4a gate, then `python -m eval.run_eval --config all`. If that script is gone: once Ultra answers, run `python -m eval.run_eval --config all` (expect `new generation calls: 0` for every config).
+- [x] Fallback judge (owner decision, 2026-12-19, after Ultra returned HTTP 400 "DEGRADED function cannot be invoked" all afternoon; `nemotron-3.5-lightning` on the same key returned 200, so it was NVIDIA's deployment, not our quota; NVIDIA free tier: 40 requests/min, per the owner):
+  - Ultra stays `JUDGE_MODEL`. New `JUDGE_FALLBACK_MODEL=nvidia/nemotron-3.5-super-vl-120b-a12b`; empty = no fallback.
+  - Chosen **once per run**, never per call, so R0/R1/R2 share one judge: `choose_judge` makes one tiny call to `JUDGE_MODEL` at the start; if it fails, the fallback grades the whole run. `run_meta.json` records `judge_model`, `judge_primary`, `judge_fallback_used`; report §1 labels a fallback.
+  - Why Super-VL: it passed the Q20 selection probe (a=true, b=false, right reason, 13 s). `nemotron-3.5-lightning` passed too (31 s, more reasoning tokens). Results in the `eval/judge_probe.py` docstring.
+  - M4a gate on Super-VL (one Ragas sample, Q20, Rz31 as the only context): faithfulness 0.33, answer correctness 1.00, context recall 0.50, no errors, 170 s.
+- [ ] Judge run: `python -m eval.run_eval --config all`, started 2026-12-19 19:28 (run `20261219-182852`) on the fallback (Ultra still down). Expect `new generation calls: 0` for every config. If it stops, re-run the same command: generation and finished judge calls come from the cache.
 - [ ] `python -m eval.report --run <id>` → §1/§3/§4 tables; gate: 0 new generation calls everywhere, `pytest -q` green.
 - [ ] Push `feat/m4-eval`, PR #7 (owner merges).
 

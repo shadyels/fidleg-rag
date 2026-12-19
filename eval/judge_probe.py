@@ -9,6 +9,11 @@ judge returns a_correct=true, b_correct=false, as valid JSON. Needs NVIDIA_API_K
 Result (2026-12-19): nvidia/nemotron-3-ultra-550b-a55b gave a=true, b=false with the right reason,
 valid JSON, in 37 s (776 output tokens, 652 of them reasoning). moonshotai/kimi-k3.1-pro gave no
 answer within the 300 s timeout and was dropped.
+
+Fallback candidates, probed while Ultra's endpoint was down (2026-12-19, "DEGRADED function"):
+nvidia/nemotron-3.5-super-vl-120b-a12b a=true, b=false, right reason, 13 s (1,401 output tokens,
+1,266 reasoning); nvidia/nemotron-3.5-lightning-30b-a3b a=true, b=false, right reason, 31 s (2,253
+output tokens, 2,105 reasoning). The owner chose Super-VL as JUDGE_FALLBACK_MODEL.
 """
 import os
 import sys

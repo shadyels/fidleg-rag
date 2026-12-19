@@ -67,13 +67,15 @@ Wrote the functional concept, user stories, risk note, evaluation set and system
 
 - **Verify, don't assume.** Model IDs were checked on the actual key before any code used them. The first generation model took 99–201 s per answer, so I switched to its successor and picked the lowest thinking level that still answered three test questions correctly.
 - **A judge from another model family.** Grading with the generator's own model invites self-preference bias. The judge (NVIDIA Nemotron Ultra) was chosen by a one-call probe on a version-trap question: it had to accept the answer with the final margin numbers and reject the one with the draft numbers. A second candidate timed out. NVIDIA's terms allow evaluation use only, so it grades and never answers users.
+- **A fallback judge, switched per run, never per call.** The judge's hosted endpoint can be unavailable: Ultra was down the whole afternoon of the evaluation. A fallback judge (NVIDIA Nemotron Super-VL 120B, `JUDGE_FALLBACK_MODEL`) passed the same version-trap probe. At the start of each run, one tiny test call decides which judge grades the whole run, so R0, R1 and R2 are never scored by two different models. The run metadata and the results table name the judge that was used.
 - **Parameters frozen before seeing answers.** top-k and embedding size were checked in a retrieval-only test with a decision rule written down in advance, then frozen for all three configurations.
 - **Measure before paying.** A free token count put the "whole corpus in the prompt" baseline at 117,131 tokens per question, which gave a cost estimate before a cent was spent. The cheap configurations ran first, so the limited credit bought complete results. Estimated cost $6.45; Google's bill $6.71.
 - **Review before spending.** Two automated code reviews of the evaluation code, run before the paid run, found three bugs: a NaN score from the judge would have turned table averages into `nan`; the judge cache would have mixed up verdicts from different judge models; and the baseline's call spacing would have exceeded the per-minute token limit.
 - **Every model call is cached.** A re-run of the evaluation costs nothing. When the judge's endpoint went down, generation went ahead anyway, and the judge scores are added later by a re-run that makes no new generation calls.
 - **What it cost.** One evaluation run ≈ $6.70, of which the whole-corpus baseline alone ≈ $5.80 (87 %). A question on the deployed RAG path ≈ $0.01.
 
-<!-- M6: (1) say whether the judge run used Nemotron Ultra as planned or had to change, and update the judge bullet;
+<!-- M6: (1) the M4 judge run started 2026-12-19 on the fallback (Super-VL) because Ultra was down; once results.md is
+         filled, say in the judge bullets which judge graded the reported run (results.md §1 shows it);
      (2) add one line on whether the cheap RAG path matched the baseline's accuracy (from results.md §3);
      (3) re-check the cost bullet against config/prices.yaml once the official prices are filled in. -->
 
