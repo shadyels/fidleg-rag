@@ -93,12 +93,24 @@ Owner decisions 2026-12-19: generation on the paid Gemini tier; judge `nvidia/ne
 - [x] First judge run `20261219-182852` (started 19:28, fallback judge) **stopped and discarded** at R0 22/32, owner decision. Cause: the judge got the bare chunk text without the source line the generator saw (`doc=RS | locator=Rz31 …`), so a correct "Rz 31 des FINMA-Rundschreibens 2025/2" was marked unsupported. Super-VL's cached verdicts showed it: in the gate sample, 4 of 6 statements were rejected only because "das Rundschreiben wird nicht genannt". The gate had passed because it only checked that three scores came back; `tests/test_eval.py` asserted the bare text.
   - Fix `d781f83`: each judge context starts with the generator's source line plus the document title from `data/sources.yaml` (spec §9 line added); judge `max_tokens` 16384 → 32768 (Super-VL ran out once, Q06). Gate sample with the header: faithfulness 0.33 → 1.00, context recall 0.50 → 1.00.
   - Generation unaffected (judge input only): 0 new Gemini calls.
-- [ ] Judge run `20261219-201734`, started 21:17 on the fallback (Ultra still down). If it stops, re-run the same command: generation and finished judge calls come from the cache.
+- [x] Judge run `20261219-201734` (**the M4 result**), 21:17–00:08 on the fallback Super-VL (Ultra still down at the start): 96/96 rows scored, 0 judge errors, 0 new generation calls (all three configs from the Gemini cache), commit `d781f83`.
 - [x] Measurement audit (2026-12-19, after the judge bug; every metric recomputed independently from stored data, no API calls): source quotes in their expected chunks 28/28 (negative control 2/28, both shared sources); all 47 expected keys in the index; embedding rows aligned 473/473; dense and RRF rankings reproduced 32/32 each; the six 768-dim sensitivity rows reproduced; hit@k, status, citation fields 0 mismatches in 96 rows; R0 citation mapping 28/28 (vs. 17 and 15 when shifted by one); R1/R2 identical except retrieval; report §3 cells match. Two design findings:
   - **Finding 1, measured:** RS chunks don't contain their own margin number in the indexed text (0 of 32): the parser drops the Rz line, which survives only as `locator`, not embedded or indexed. Q21 ("Was regelt Rz 24 …?") never retrieves `RS:Rz24` in R1/R2 and is answered `not_covered`, the only status failure there (31/32). hit@k counted it as a hit, because the draft-numbered `ANH:3.7.3` was retrieved. **Owner decision: M4 stays as is; fix as a labelled follow-up (below).**
   - **Finding 2, not measured:** the generator gets no chunk heading (spec §7 template), while retrieval indexes `heading + text`. No result is attributable to it; a fix would change every prompt (≈ $6.45 full re-run). Backlog only.
-- [ ] `python -m eval.report --run <id>` → §1/§3/§4 tables; gate: 0 new generation calls everywhere, `pytest -q` green.
-- [ ] Push `feat/m4-eval`, PR #7 (owner merges).
+- [x] `python -m eval.report --run 20261219-201734` → §1/§3/§4 tables + `spotcheck_R2.csv`; gate: 0 new generation calls everywhere, `pytest -q` 59 passed, secret greps clean.
+
+  | | R0 | R1 | R2 |
+  |---|---|---|---|
+  | hit@k | n/a | 28/28 | 28/28 |
+  | Faithfulness | 0.93 | 0.90 | 0.92 |
+  | Answer correctness | 0.64 | 0.63 | 0.69 |
+  | Context recall | n/a | 0.98 | 0.98 |
+  | Status correct | 32/32 | 31/32 (Q21) | 31/32 (Q21) |
+  | Valid citations | 28/28 | 27/27 | 27/27 |
+  | Input tokens / latency (median) | 117,412 / 4.5 s | 3,882 / 2.9 s | 4,184 / 3.0 s |
+
+  - **Reading answer correctness (for M5/M6):** Ragas' factual F1 counts true statements that are not in the reference answer as false positives. Q01 (correct): 2 reference facts matched, 5 extra true statements from the consultation report → 2 / (2 + ½·5) = 0.44. The metric scores "matches the reference and adds nothing", not "is correct"; that is why it sits well below faithfulness. Check it against the owner's "correct?" column in the M5 spot-check.
+- [x] Push `feat/m4-eval`, PR #7 (owner merges).
 
 ## ⏳ Follow-up: margin numbers searchable — `fix/rz-searchable` (owner decision 2026-12-19)
 **When:** right after PR #7 (M4) is merged, so the M4 numbers are fixed in git before the fix; it can run during the M5 spot-check (M5 stays on M4's R2 run). **Must be done before the M6 deploy**: the demo ships `data/index/`, and users ask by Rz number.
