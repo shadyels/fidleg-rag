@@ -2,8 +2,7 @@
 
 **A retrieval-augmented (RAG) assistant that answers German questions about Swiss conduct rules for financial service providers, citing the exact margin number (Rz) or article. Its quality is measured against an evaluation set and against a "paste everything into the prompt" baseline.**
 
-> Portfolio project by {{YOUR_NAME}} · [Live demo]({{DEMO_URL}}) · [Demo video]({{VIDEO_URL}}) · Built in one weekend
->
+> [Live demo]({{DEMO_URL}}) · [Demo video]({{VIDEO_URL}}) ·
 > ⚠️ Unofficial demo. Not legal advice. Answers may be wrong; always check the cited source.
 
 ![Screenshot]({{SCREENSHOT_PATH}})
