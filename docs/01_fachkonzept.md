@@ -136,7 +136,6 @@ Measured on the evaluation set ([`eval/eval_set.csv`](../eval/eval_set.csv), 32 
 | Assumption | Gemini free-tier limits are enough for 3 configurations × 32 questions plus the judge calls (with caching and pauses). |
 | Constraint | On the free tier, Google uses the data sent to improve its products; acceptable only because the corpus is public. |
 | Constraint | The full corpus may be too large for the free tier's tokens-per-minute limit in baseline R0. If so, R0 runs on a reduced corpus and this is documented. |
-| Open point | Check the redistribution terms for FINMA and Fedlex texts before committing the chunk index to a public repository. |
 | Open point | The evaluation set was written by one person; a second reviewer would increase confidence. |
 
 ## 13. Glossary
