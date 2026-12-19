@@ -228,3 +228,5 @@ data/cache/
 data/index_3072/
 eval/runs/*
 !eval/runs/.gitkeep
+
+.DS_Store
