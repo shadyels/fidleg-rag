@@ -17,9 +17,8 @@ import time
 import requests
 from dotenv import load_dotenv
 
-from src.config import ROOT
+from src.config import NVIDIA_BASE_URL as BASE, ROOT
 
-BASE = "https://integrate.api.nvidia.com/v1"  # OpenAI-compatible
 REF = ("Gemäss Rz 31 des finalen Rundschreibens gilt für Rz 8, 9–12, 24–25 und 26 eine "
        "Übergangsfrist von 6 Monaten bis zum 30. Juni 2025.")  # Q20 expected_answer_de
 A = ("Für die Umsetzung der Rz 8, 9–12 sowie 24–25 und 26 des FINMA-Rundschreibens 2025/2 gilt "

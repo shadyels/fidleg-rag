@@ -1,4 +1,13 @@
-"""Evaluation metrics. M1–M2 need the source-key rule and the status mapping; the rest is added in M4."""
+"""Evaluation metrics (spec §9): source-key matching, hit@k, status, citation validity and the
+Ragas judge scores. Ragas and openai are imported inside the judge functions, so the offline tests
+and the sensitivity check don't need them."""
+import asyncio
+
+from src.config import NVIDIA_BASE_URL, ROOT, Settings
+
+# One event loop for every judge call: Ragas' sync score() makes a new loop per call, and the
+# AsyncOpenAI connection pool breaks when its loop is closed under it ("Event loop is closed").
+_LOOP = asyncio.new_event_loop()
 
 
 def key_matches(ref_key: str, expected: str) -> bool:
@@ -22,3 +31,51 @@ def source_recall(retrieved: list[str], expected: list[str]) -> float:
 # eval_set.csv expected_behavior → the status the model should return (spec §9, status_correct)
 EXPECTED_STATUS = {"answer": "answered", "not_covered": "not_covered",
                    "decline_advice": "out_of_scope", "clarify": "clarification_needed"}
+
+
+def status_correct(expected_behavior: str, status: str | None) -> bool:
+    """Spec §9: the returned status is the one eval_set.csv expects."""
+    return EXPECTED_STATUS[expected_behavior] == status
+
+
+def citation_valid(gen: dict) -> bool:
+    """Spec §9: answered, at least one citation, and none pointing outside the supplied sources."""
+    return gen["status"] == "answered" and bool(gen["citations"]) and not gen["invalid_citations"]
+
+
+def judge_llm(settings: Settings):
+    """The Ragas judge on NVIDIA's OpenAI-compatible endpoint, disk-cached under data/cache/ragas
+    (a re-run makes no judge calls). max_tokens is high because reasoning tokens count against it:
+    at 4096, nemotron-3.5-lightning ran out before the JSON on all three metrics (M4a probe)."""
+    from openai import AsyncOpenAI
+    from ragas.cache import DiskCacheBackend
+    from ragas.llms import llm_factory
+    if not settings.nvidia_api_key:
+        raise RuntimeError("NVIDIA_API_KEY is not set in .env (needed for the evaluation judge).")
+    # ponytail: no explicit rate limit; sequential calls plus the openai client's 429 backoff. Add spacing if NVIDIA 429s.
+    client = AsyncOpenAI(base_url=NVIDIA_BASE_URL, api_key=settings.nvidia_api_key, timeout=300, max_retries=3)
+    return llm_factory(settings.judge_model, client=client, max_tokens=16384,
+                       cache=DiskCacheBackend(str(ROOT / "data" / "cache" / "ragas")))
+
+
+def ragas_scores(llm, question: str, answer: str, contexts: list[str], reference: str,
+                 recall: bool) -> tuple[dict, list[str]]:
+    """(scores, errors). Faithfulness, answer correctness and, if `recall`, context recall (R0 has
+    no retrieval, so none). AnswerCorrectness weights [1, 0] = the factual part only, so no
+    embeddings are needed. A judge error becomes None plus its text and the run goes on: one
+    failing sample must not stop a 5-hour run or retry in a loop."""
+    from ragas.metrics.collections import AnswerCorrectness, ContextRecall, Faithfulness
+    jobs = {"faithfulness": (Faithfulness(llm=llm), dict(user_input=question, response=answer, retrieved_contexts=contexts)),
+            "answer_correctness": (AnswerCorrectness(llm=llm, weights=[1.0, 0.0]),
+                                   dict(user_input=question, response=answer, reference=reference)),
+            "context_recall": (ContextRecall(llm=llm), dict(user_input=question, retrieved_contexts=contexts, reference=reference))}
+    scores, errors = {}, []
+    for name, (metric, kwargs) in jobs.items():
+        scores[name] = None
+        if name == "context_recall" and not recall:
+            continue
+        try:
+            scores[name] = float(_LOOP.run_until_complete(metric.ascore(**kwargs)).value)
+        except Exception as e:  # judge/HTTP/parse error of any kind: record it, keep the run going
+            errors.append(f"{name}: {type(e).__name__}: {str(e)[:300]}")
+    return scores, errors

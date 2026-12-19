@@ -11,11 +11,13 @@ import yaml
 from dotenv import load_dotenv
 
 ROOT = Path(__file__).resolve().parent.parent
+NVIDIA_BASE_URL = "https://integrate.api.nvidia.com/v1"  # OpenAI-compatible; the judge always runs here
 
 
 @dataclass(frozen=True)
 class Settings:
     google_api_key: str = field(repr=False)  # repr=False: never shows up in logs or tracebacks
+    nvidia_api_key: str = field(repr=False)  # evaluation judge only; not needed on Streamlit Cloud
     gen_model: str
     judge_model: str
     embed_model: str
@@ -41,6 +43,7 @@ def load_settings(settings_file: Path = ROOT / "config" / "settings.yaml") -> Se
     load_dotenv(ROOT / ".env")
     return Settings(
         google_api_key=_secret("GOOGLE_API_KEY"),
+        nvidia_api_key=_secret("NVIDIA_API_KEY"),
         gen_model=_secret("GEN_MODEL"),
         judge_model=_secret("JUDGE_MODEL"),
         embed_model=_secret("EMBED_MODEL"),
