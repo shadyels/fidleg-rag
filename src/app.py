@@ -133,7 +133,8 @@ def sidebar(r: dict) -> None:
             st.markdown(f"- {shorts[doc_id]}: Stand {swiss_date(date)}")
         st.markdown(f"{manifest['chunk_count']} Abschnitte")
         st.subheader("System")
-        st.markdown(f"Generierung: `{s.gen_model}`  \nEmbeddings: `{s.embed_model}`  \n"
+        st.markdown(f"Generierung: `{s.gen_model}`, Thinking: {s.gen_thinking_level or 'Standard'}  \n"
+                    f"Embeddings: `{s.embed_model}`  \n"
                     f"Prompt-Version: {prompt_version}  \nRetrieval: hybrid, top-k = {s.params['retrieval']['top_k']}")
         st.link_button("GitHub", "https://github.com/shadyels/fidleg-rag")
 

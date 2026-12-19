@@ -58,8 +58,9 @@ def generate_json(settings: Settings, system: str, user: str, prompt_version: st
     one API call. The cache keeps the original token counts and latency so re-runs still report them.
     Returns {text, input_tokens, output_tokens, thoughts_tokens, latency_s, cache_hit}."""
     temperature = settings.params["generation"]["temperature"]
+    level = settings.gen_thinking_level  # in the key: another level must never reuse a cached answer
     request = {"model": settings.gen_model, "prompt_version": prompt_version, "system": system,
-               "user": user, "temperature": temperature, "schema": schema}
+               "user": user, "temperature": temperature, "schema": schema, "thinking_level": level}
     key = hashlib.sha256(json.dumps(request, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
     path = CACHE_DIR / f"{key}.json"
     if path.exists():
@@ -71,7 +72,8 @@ def generate_json(settings: Settings, system: str, user: str, prompt_version: st
                 model=settings.gen_model, contents=user,
                 config=types.GenerateContentConfig(
                     system_instruction=system, temperature=temperature,
-                    response_mime_type="application/json", response_json_schema=schema))
+                    response_mime_type="application/json", response_json_schema=schema,
+                    thinking_config=types.ThinkingConfig(thinking_level=level) if level else None))
             return r, time.monotonic() - start
 
         r, latency = call_with_retry(call, settings.params, f"generate {settings.gen_model}")
