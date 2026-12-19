@@ -28,7 +28,7 @@ Status: ✅ merged · 🔄 in progress · ⏳ not started · 🛑 owner checkpoi
 - [x] `src/generate.py`: prompt + `<sources>` block, JSON output, citation validation, R0 = all chunks as sources + `tests/test_generate.py` (R0 token check + fallback in M4)
 - [x] Gate: Q04 and Q18 `answered` from the CLI, all citations valid; re-run is a cache hit with no API call; `pytest -m api` 2 passed
 
-## 🔄 M3: Streamlit app — `feat/m3-app`
+## 🔄 M3: Streamlit app — `feat/m3-app`, [PR #4](https://github.com/shadyels/fidleg-rag/pull/4)
 - [x] `cited_ids()` extracted from `validate()` in `src/generate.py`, reused by the app
 - [x] `src/app.py` per spec §10: disclaimer, example buttons (Q04, Q18, Q20 from `eval_set.csv`), status badge (label + icon), `[S#]` as doc + locator labels, Quellen expander (cited passages only, page, Stand, draft badge, link), sidebar; R2 path (hybrid → generate)
 - [x] Fedlex notice (Art. 49 Abs. 1 Bst. c PublV) next to the disclaimer; source texts shown apart from the answer
