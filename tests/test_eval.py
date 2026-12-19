@@ -1,4 +1,5 @@
 """Offline checks for the M4 evaluation logic: no API calls, no judge."""
+from eval.compare import compare
 from eval.metrics import choose_judge, citation_valid, status_correct
 from eval.report import section3, section4
 from eval.run_eval import judge_contexts, r0_decision
@@ -75,3 +76,15 @@ def test_one_judge_per_run_fallback_only_when_set_and_primary_down():
     assert choose_judge(_settings("vl"), down) == "vl"
     assert choose_judge(_settings(""), down) == "ultra"   # empty = no fallback
     assert asked == ["ultra", "ultra"]                     # no fallback set: no health check at all
+
+
+def test_compare_lists_only_questions_whose_retrieval_changed():
+    def row(qid, keys, status, faith):
+        r = _row(qid, "version_trap", "answer", status == "answered", True, faith, status=status)
+        return {**r, "retrieved": [{"ref_key": k} for k in keys]}
+    before = {"R1": [row("Q01", ["RS:Rz1"], "answered", 0.9), row("Q21", ["ANH:3.7.3", "RS:Rz3"], "not_covered", None)]}
+    after = {"R1": [row("Q01", ["RS:Rz1"], "answered", 0.9), row("Q21", ["ANH:3.7.3", "RS:Rz24"], "answered", 1.0)]}
+    md = compare(before, after, {"Q01": ["RS:Rz1"], "Q21": ["RS:Rz24", "ANH:3.7.3"]})
+    assert "| Status correct | 1/2 | 2/2 |" in md
+    assert "| Q21 | +RS:Rz24 / −RS:Rz3 | 0.50 → 1.00 | not_covered → answered | True → True | — → 1.00 · — → — · — → — |" in md
+    assert "| Q01 |" not in md   # same sources before and after: not listed
