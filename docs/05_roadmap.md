@@ -90,11 +90,26 @@ Owner decisions 2026-12-19: generation on the paid Gemini tier; judge `nvidia/ne
   - Chosen **once per run**, never per call, so R0/R1/R2 share one judge: `choose_judge` makes one tiny call to `JUDGE_MODEL` at the start; if it fails, the fallback grades the whole run. `run_meta.json` records `judge_model`, `judge_primary`, `judge_fallback_used`; report §1 labels a fallback.
   - Why Super-VL: it passed the Q20 selection probe (a=true, b=false, right reason, 13 s). `nemotron-3.5-lightning` passed too (31 s, more reasoning tokens). Results in the `eval/judge_probe.py` docstring.
   - M4a gate on Super-VL (one Ragas sample, Q20, Rz31 as the only context): faithfulness 0.33, answer correctness 1.00, context recall 0.50, no errors, 170 s.
-- [ ] Judge run: `python -m eval.run_eval --config all`, started 2026-12-19 19:28 (run `20261219-182852`) on the fallback (Ultra still down). Expect `new generation calls: 0` for every config. If it stops, re-run the same command: generation and finished judge calls come from the cache.
+- [x] First judge run `20261219-182852` (started 19:28, fallback judge) **stopped and discarded** at R0 22/32, owner decision. Cause: the judge got the bare chunk text without the source line the generator saw (`doc=RS | locator=Rz31 …`), so a correct "Rz 31 des FINMA-Rundschreibens 2025/2" was marked unsupported. Super-VL's cached verdicts showed it: in the gate sample, 4 of 6 statements were rejected only because "das Rundschreiben wird nicht genannt". The gate had passed because it only checked that three scores came back; `tests/test_eval.py` asserted the bare text.
+  - Fix `d781f83`: each judge context starts with the generator's source line plus the document title from `data/sources.yaml` (spec §9 line added); judge `max_tokens` 16384 → 32768 (Super-VL ran out once, Q06). Gate sample with the header: faithfulness 0.33 → 1.00, context recall 0.50 → 1.00.
+  - Generation unaffected (judge input only): 0 new Gemini calls.
+- [ ] Judge run `20261219-201734`, started 21:17 on the fallback (Ultra still down). If it stops, re-run the same command: generation and finished judge calls come from the cache.
+- [x] Measurement audit (2026-12-19, after the judge bug; every metric recomputed independently from stored data, no API calls): source quotes in their expected chunks 28/28 (negative control 2/28, both shared sources); all 47 expected keys in the index; embedding rows aligned 473/473; dense and RRF rankings reproduced 32/32 each; the six 768-dim sensitivity rows reproduced; hit@k, status, citation fields 0 mismatches in 96 rows; R0 citation mapping 28/28 (vs. 17 and 15 when shifted by one); R1/R2 identical except retrieval; report §3 cells match. Two design findings:
+  - **Finding 1, measured:** RS chunks don't contain their own margin number in the indexed text (0 of 32): the parser drops the Rz line, which survives only as `locator`, not embedded or indexed. Q21 ("Was regelt Rz 24 …?") never retrieves `RS:Rz24` in R1/R2 and is answered `not_covered`, the only status failure there (31/32). hit@k counted it as a hit, because the draft-numbered `ANH:3.7.3` was retrieved. **Owner decision: M4 stays as is; fix as a labelled follow-up (below).**
+  - **Finding 2, not measured:** the generator gets no chunk heading (spec §7 template), while retrieval indexes `heading + text`. No result is attributable to it; a fix would change every prompt (≈ $6.45 full re-run). Backlog only.
 - [ ] `python -m eval.report --run <id>` → §1/§3/§4 tables; gate: 0 new generation calls everywhere, `pytest -q` green.
 - [ ] Push `feat/m4-eval`, PR #7 (owner merges).
 
+## ⏳ Follow-up: margin numbers searchable — `fix/rz-searchable` (owner decision 2026-12-19)
+**When:** right after PR #7 (M4) is merged, so the M4 numbers are fixed in git before the fix; it can run during the M5 spot-check (M5 stays on M4's R2 run). **Must be done before the M6 deploy**: the demo ships `data/index/`, and users ask by Rz number.
+- [ ] `src/index.py`: embed and BM25-index `Rz N · heading + text` for RS chunks (locator in the *search* text only). `Chunk.text` stays unchanged, so generation prompts and R0 (≈ $5.80) are not affected.
+- [ ] Test: every RS chunk's indexed text contains its own "Rz N".
+- [ ] `python -m src.ingest` (only the 32 RS chunks need new embeddings), then `python -m eval.sensitivity` (parameters stay frozen; record the effect on hit@k and source_recall).
+- [ ] `python -m eval.run_eval --config R1` and `--config R2`: only questions whose sources change make new Gemini calls (at most ≈ $0.66); judge only on changed rows.
+- [ ] Before/after per changed question (Q21 at least) for results.md.
+
 ## ⏳ M5/M6 prep: write-up — `feat/m6-writeup`
+- [ ] Tell the evaluation story in `eval/results.md` §6 and the README "How it was built": the evaluation caught a retrieval gap (Finding 1), here is the cause, here is the before and after. A found and documented weakness, with M4's numbers kept as the headline and the fix shown separately. Also the judge-context bug: found by reading the judge's verdicts, fixed before any number was reported.
 - [ ] `eval/results.md` §1–4 and README data placeholders filled from the run only
 - [ ] `config/prices.yaml` from the official page (or left null)
 - [ ] `git grep -i "AIza"` empty; DoD checklist in CLAUDE.md checked
