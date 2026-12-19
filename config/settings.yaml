@@ -6,10 +6,10 @@ chunking:
   max_tokens: 400
   overlap_tokens: 50
 embeddings:
-  output_dimensionality: 768
+  output_dimensionality: 768     # frozen after the sensitivity check (eval/results.md §8)
   batch_size: 20
 retrieval:
-  top_k: 8
+  top_k: 12                      # frozen after the sensitivity check (eval/results.md §8); was 8
   candidates_per_retriever: 30   # hybrid: top-N from BM25 and from dense before fusion
   rrf_k: 60
 generation:
