@@ -20,6 +20,7 @@ rate_limit:
   max_retries: 3
 eval:
   configs: [R0, R1, R2]
+  r0_max_input_tokens: 250000      # free-tier TPM for GEN_MODEL, AI Studio, 2026-12-19 (spec §7 R0 check)
   r0_fallback_docs: [RS, ERL, ANH]  # used only if the full corpus exceeds token limits
 sensitivity:                       # retrieval-only check, build spec §9a
   top_k_values: [4, 8, 12]
