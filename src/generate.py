@@ -65,14 +65,20 @@ def parse_output(text: str) -> dict | None:
     return parsed if isinstance(parsed, dict) else None
 
 
-def validate(parsed: dict, n_sources: int) -> tuple[bool, list[str]]:
-    """(status is allowed, invalid citations): every S# in `citations` and in the answer's
-    [S…] groups must be one of S1..S{n_sources}."""
+def cited_ids(parsed: dict) -> list[str]:
+    """Every S# the model cited: the `citations` list first, then the answer's [S…] groups,
+    deduped in order. Shared by validate() and the app's Quellen panel."""
     cited = _list(parsed.get("citations"))
     for group in CITATION_GROUP.findall(str(parsed.get("answer") or "")):
         cited += re.findall(r"S\d+", group)
+    return list(dict.fromkeys(cited))
+
+
+def validate(parsed: dict, n_sources: int) -> tuple[bool, list[str]]:
+    """(status is allowed, invalid citations): every S# in `citations` and in the answer's
+    [S…] groups must be one of S1..S{n_sources}."""
     valid = {f"S{i}" for i in range(1, n_sources + 1)}
-    invalid = list(dict.fromkeys(c for c in cited if c not in valid))
+    invalid = [c for c in cited_ids(parsed) if c not in valid]
     return parsed.get("status") in STATUSES, invalid
 
 
