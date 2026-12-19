@@ -26,7 +26,7 @@ FINMA Guidance 08/2024 asks institutions to judge the materiality of an AI appli
 | R6 | **Data protection and confidentiality** | Client data leaves the bank | Demo processes no client data. Note: on the free tier, Google uses submitted data to improve its products | **Blocker for production.** Needs an enterprise contract or a self-hosted model, plus an outsourcing and data-protection assessment; users must be stopped from entering client data |
 | R7 | **Third-party dependency**: the model is changed, deprecated or rate-limited | Answers change silently; outages | Model IDs pinned in config and logged per run; evaluation re-run on every model change | Example: Google shut down `gemini-2.0-flash` on 1 June 2026. Production: change process with regression tests; fallback model |
 | R8 | **Prompt injection** via document content | The model follows instructions hidden in text | Corpus limited to official sources; system prompt treats passages as data | Low for this corpus; higher once user uploads are allowed |
-| R9 | **Evaluation bias**: same model family as generator and judge; one author wrote the evaluation set | Quality overestimated | Manual spot-check of ≥ 10 answers; judge model configurable | Production: independent review (second line / model validation) |
+| R9 | **Evaluation bias**: same model family as generator and judge; one author wrote the evaluation set | Quality overestimated | Manual spot-check of ≥ 10 answers; judge from another model family than the generator (NVIDIA Nemotron Ultra, fallback Nemotron Super-VL, chosen once per run); judge model configurable | Production: independent review (second line / model validation) |
 
 ## 3. Mapping to FINMA Guidance 08/2024
 

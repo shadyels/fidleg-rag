@@ -40,7 +40,8 @@ Full functional concept: [`docs/01_fachkonzept.md`](docs/01_fachkonzept.md) · U
 question ──► hybrid retrieval (BM25 + vector) ──► top-k passages ──► Gemini + system prompt ──► answer + citations + status
 ```
 
-Stack: Python · Google Gemini API (free tier) for generation and embeddings · NumPy + BM25 index (no database) · Streamlit · Ragas for evaluation.
+Stack: Python · Google Gemini API for generation and embeddings · NumPy + BM25 index (no database) · Streamlit · Ragas with an NVIDIA-hosted judge model for evaluation.
+<!-- M6: add which Gemini tier the live demo uses (free or paid), once decided. -->
 System prompt: [`prompts/system_prompt.md`](prompts/system_prompt.md)
 
 ## Results
@@ -60,6 +61,23 @@ Evaluated on **32 curated German questions** ([`eval/eval_set.csv`](eval/eval_se
 **About the parameters:** chunk size, top-k and embedding size started as judgement calls, not tuned values. Top-k and embedding size were then checked in a retrieval-only sensitivity test and frozen before the runs above, using a decision rule written down in advance. Because they were chosen on the same 28 questions, the scores above are slightly optimistic.
 
 Details, a manual spot-check and the method: [`eval/results.md`](eval/results.md)
+
+## How it was built
+Wrote the functional concept, user stories, risk note, evaluation set and system prompt first, and made every decision at a checkpoint. One branch and one pull request per milestone. Full decision log with the measured numbers: [`docs/05_roadmap.md`](docs/05_roadmap.md).
+
+- **Verify, don't assume.** Model IDs were checked on the actual key before any code used them. The first generation model took 99–201 s per answer, so I switched to its successor and picked the lowest thinking level that still answered three test questions correctly.
+- **A judge from another model family.** Grading with the generator's own model invites self-preference bias. The judge (NVIDIA Nemotron Ultra) was chosen by a one-call probe on a version-trap question: it had to accept the answer with the final margin numbers and reject the one with the draft numbers. A second candidate timed out. NVIDIA's terms allow evaluation use only, so it grades and never answers users.
+- **A fallback judge, switched per run, never per call.** The judge's hosted endpoint can be unavailable: Ultra was down the whole afternoon of the evaluation. A fallback judge (NVIDIA Nemotron Super-VL 120B, `JUDGE_FALLBACK_MODEL`) passed the same version-trap probe. At the start of each run, one tiny test call decides which judge grades the whole run, so R0, R1 and R2 are never scored by two different models. The run metadata and the results table name the judge that was used.
+- **Parameters frozen before seeing answers.** top-k and embedding size were checked in a retrieval-only test with a decision rule written down in advance, then frozen for all three configurations.
+- **Measure before paying.** A free token count put the "whole corpus in the prompt" baseline at 117,131 tokens per question, which gave a cost estimate before a cent was spent. The cheap configurations ran first, so the limited credit bought complete results. Estimated cost $6.45; Google's bill $6.71.
+- **Review before spending.** Two automated code reviews of the evaluation code, run before the paid run, found three bugs: a NaN score from the judge would have turned table averages into `nan`; the judge cache would have mixed up verdicts from different judge models; and the baseline's call spacing would have exceeded the per-minute token limit.
+- **Every model call is cached.** A re-run of the evaluation costs nothing. When the judge's endpoint went down, generation went ahead anyway, and the judge scores are added later by a re-run that makes no new generation calls.
+- **What it cost.** One evaluation run ≈ $6.70, of which the whole-corpus baseline alone ≈ $5.80 (87 %). A question on the deployed RAG path ≈ $0.01.
+
+<!-- M6: (1) the M4 judge run started 2026-12-19 on the fallback (Super-VL) because Ultra was down; once results.md is
+         filled, say in the judge bullets which judge graded the reported run (results.md §1 shows it);
+     (2) add one line on whether the cheap RAG path matched the baseline's accuracy (from results.md §3);
+     (3) re-check the cost bullet against config/prices.yaml once the official prices are filled in. -->
 
 ## From demo to production in a bank
 
@@ -125,4 +143,4 @@ This is a portfolio project, not an official publication, and not legal advice.
 
 ## Author
 
-{{YOUR_NAME}} · [GitHub](https://github.com/{{GITHUB_USERNAME}}) · {{LINKEDIN_URL}}
+Shadi El Sangedt · [GitHub](https://github.com/shadyels) · {{LINKEDIN_URL}}

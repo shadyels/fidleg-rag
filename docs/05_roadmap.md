@@ -56,25 +56,81 @@ Owner decisions 2026-12-19, made before M3b froze the parameters.
 - [x] `eval/results.md` §8 filled, including one observation for M4: dense beats hybrid on source_recall.
 - Note: the cached k=8 answers (Q04, Q18, Q20) no longer match. The app's example buttons and `pytest -m api` will each make one live Helium call per question the first time.
 
-## ⏳ M4: full evaluation — `feat/m4-eval`
-- [ ] NVIDIA judge, decided in the model switch above:
-  - `JUDGE_MODEL=nvidia/nemotron-3-ultra-550b-a55b` in `.env`. The judge always goes to NVIDIA, so no provider variable.
-  - `NVIDIA_API_KEY` is already in the owner's `.env`. It is only needed for the evaluation, not on Streamlit Cloud.
-- [ ] NVIDIA judge client:
-  - `requests` POST to `https://integrate.api.nvidia.com/v1/chat/completions` (OpenAI-compatible), with `response_format` set to `json_schema`.
-  - Disk-cached and rate-limited like `src/llm.py`, with an explicit timeout (`requests` waits forever by default).
-  - No new dependency: `requests` is already pinned in `requirements-eval.txt`.
-- [ ] `src/check_models.py` sends the `JUDGE_MODEL` test call to NVIDIA. `.env.example` gets the new `JUDGE_MODEL` and `NVIDIA_API_KEY`.
-- [ ] Ragas with this judge: check Ragas 0.4.4's support for OpenAI-compatible models. If it doesn't work, use the custom judge (spec §9) and label it in the results.
-- [ ] Optional: report judge–human agreement from the M5 spot-check next to the judge scores, because the judge and generator are different models.
-- [ ] Budget: 96 Helium generation calls at 20 RPD means a run over several days. The run is resumable through the disk cache.
-- [ ] `eval/metrics.py`: hit@k, status, citation validity, Ragas wrapper (or labelled custom judge)
-- [ ] `eval/run_eval.py`: R0 token check + fallback rule, jsonl + run_meta.json
-- [ ] `eval/report.py`: tables §1, §3, §4 + spot-check CSV
-- [ ] Gate: `run_eval --config all` completed; re-run makes 0 new generation calls
+## 🔄 M4: full evaluation — `feat/m4-eval`
+Owner decisions 2026-12-19: generation on the paid Gemini tier; judge `nvidia/nemotron-3-ultra-550b-a55b` ("Ultra") through Ragas 0.4.4; `eval.r0_max_input_tokens: 250000` (free-tier TPM from AI Studio), set before any results.
+
+- [x] M4a judge wiring:
+  - `NVIDIA_API_KEY` in `Settings` (`repr=False`); `check_models` sends the judge check to NVIDIA; `openai==3.74.1` pinned.
+  - `eval/metrics.py`: `status_correct`, `citation_valid`, `judge_llm` (Ragas `llm_factory` on NVIDIA's OpenAI-compatible endpoint), `ragas_scores` (Faithfulness, AnswerCorrectness with weights [1, 0] = factual part only, so no embeddings; ContextRecall). A judge error or NaN is stored as `None` plus its text, and the run goes on.
+  - Wiring checked on `nvidia/nemotron-3.5-lightning-30b-a3b`, because Ultra was down. At `max_tokens=4096` its reasoning ran out before the JSON on all three metrics; at 16384 the Q20 sample scored faithfulness 0.67, answer correctness 0.86, context recall 1.00 in 448 s. This checks the wiring only: Lightning is not the judge.
+- [x] M4b `eval/run_eval.py`: R0 token check and spec §7 decision, one jsonl per config, `run_meta.json`.
+  - The Gemini Developer API rejects `system_instruction` in `count_tokens` (Vertex only), so the system prompt is counted as a second content part.
+  - R0 check: 117,131 tokens (all 473 chunks + longest question + system prompt) ≤ min(TPM 250,000, context 1,048,576) → **full corpus, no fallback**.
+- [x] M4c `eval/report.py`: results.md §1, §3, §4 + `spotcheck_R2.csv`. `tests/test_eval.py` offline; `pytest -q` 58 passed.
+- [x] Two reviews before the paid run (bugs/spec, over-engineering). Fixed:
+  - Ragas returns NaN, not an error, when the judge extracts no statements: one NaN would have turned a table average into `nan`.
+  - R0 spacing of 60·tokens/TPM = 28 s lets three 117k prompts (351k tokens) into one minute. Now whole prompts per minute + 1 s = 31 s.
+  - Ragas' cache key holds the prompt but not the model: one cache folder per judge model, so verdicts can't mix.
+  - `report.py` reads only configs that finished (listed in `run_meta.json`).
+- [x] Generation, paid, owner OK. Order R1 → R2 → R0, so the limited credit buys complete configs first. The judge was down, so its calls are recorded as errors; the judge re-run takes every answer from the cache.
+
+  | Config | New Gemini calls | Input tokens | Output tokens | Thinking tokens | Est. cost | Run folder |
+  |---|---|---|---|---|---|---|
+  | R1 | 32 | 122,875 | 7,697 | 11,737 | $0.33 | `20261219-163937` |
+  | R2 | 29 (3 cached) | 133,080 | 7,662 | 13,963 | $0.33 | `20261219-164731` |
+  | R0 | 32 | 3,757,134 | 7,870 | 13,716 | $5.80 | `20261219-165353` |
+
+  - Estimate at the plan's prices ($1.50/M input, $7.50/M output incl. thinking; **not verified** against Google's pricing page). Google's balance: **$6.71** spent of $10, vs. $6.45 estimated.
+  - 0 parse errors, 0 invalid citations in all three configs.
+  - Observation for M5: **Q21** (version trap) came back `not_covered` in R1 and R2; R0 answered it. Not analysed yet.
+  - `eval/runs/20261219-171836/`: a partial R0 run (24 rows, all cache hits, no `run_meta.json`) of unknown origin. Not used; can be deleted.
+  - Generation answers are only in `data/cache/llm/` (96 files, git-ignored). Deleting it means paying again for a re-run: keep a copy.
+- [x] Fallback judge (owner decision, 2026-12-19, after Ultra returned HTTP 400 "DEGRADED function cannot be invoked" all afternoon; `nemotron-3.5-lightning` on the same key returned 200, so it was NVIDIA's deployment, not our quota; NVIDIA free tier: 40 requests/min, per the owner):
+  - Ultra stays `JUDGE_MODEL`. New `JUDGE_FALLBACK_MODEL=nvidia/nemotron-3.5-super-vl-120b-a12b`; empty = no fallback.
+  - Chosen **once per run**, never per call, so R0/R1/R2 share one judge: `choose_judge` makes one tiny call to `JUDGE_MODEL` at the start; if it fails, the fallback grades the whole run. `run_meta.json` records `judge_model`, `judge_primary`, `judge_fallback_used`; report §1 labels a fallback.
+  - Why Super-VL: it passed the Q20 selection probe (a=true, b=false, right reason, 13 s). `nemotron-3.5-lightning` passed too (31 s, more reasoning tokens). Results in the `eval/judge_probe.py` docstring.
+  - M4a gate on Super-VL (one Ragas sample, Q20, Rz31 as the only context): faithfulness 0.33, answer correctness 1.00, context recall 0.50, no errors, 170 s.
+- [x] First judge run `20261219-182852` (started 19:28, fallback judge) **stopped and discarded** at R0 22/32, owner decision. Cause: the judge got the bare chunk text without the source line the generator saw (`doc=RS | locator=Rz31 …`), so a correct "Rz 31 des FINMA-Rundschreibens 2025/2" was marked unsupported. Super-VL's cached verdicts showed it: in the gate sample, 4 of 6 statements were rejected only because "das Rundschreiben wird nicht genannt". The gate had passed because it only checked that three scores came back; `tests/test_eval.py` asserted the bare text.
+  - Fix `d781f83`: each judge context starts with the generator's source line plus the document title from `data/sources.yaml` (spec §9 line added); judge `max_tokens` 16384 → 32768 (Super-VL ran out once, Q06). Gate sample with the header: faithfulness 0.33 → 1.00, context recall 0.50 → 1.00.
+  - Generation unaffected (judge input only): 0 new Gemini calls.
+- [x] Judge run `20261219-201734` (**the M4 result**), 21:17–00:08 on the fallback Super-VL (Ultra still down at the start): 96/96 rows scored, 0 judge errors, 0 new generation calls (all three configs from the Gemini cache), commit `d781f83`.
+- [x] Measurement audit (2026-12-19, after the judge bug; every metric recomputed independently from stored data, no API calls): source quotes in their expected chunks 28/28 (negative control 2/28, both shared sources); all 47 expected keys in the index; embedding rows aligned 473/473; dense and RRF rankings reproduced 32/32 each; the six 768-dim sensitivity rows reproduced; hit@k, status, citation fields 0 mismatches in 96 rows; R0 citation mapping 28/28 (vs. 17 and 15 when shifted by one); R1/R2 identical except retrieval; report §3 cells match. Two design findings:
+  - **Finding 1, measured:** RS chunks don't contain their own margin number in the indexed text (0 of 32): the parser drops the Rz line, which survives only as `locator`, not embedded or indexed. Q21 ("Was regelt Rz 24 …?") never retrieves `RS:Rz24` in R1/R2 and is answered `not_covered`, the only status failure there (31/32). hit@k counted it as a hit, because the draft-numbered `ANH:3.7.3` was retrieved. **Owner decision: M4 stays as is; fix as a labelled follow-up (below).**
+  - **Finding 2, not measured:** the generator gets no chunk heading (spec §7 template), while retrieval indexes `heading + text`. No result is attributable to it; a fix would change every prompt (≈ $6.45 full re-run). Backlog only.
+- [x] `python -m eval.report --run 20261219-201734` → §1/§3/§4 tables + `spotcheck_R2.csv`; gate: 0 new generation calls everywhere, `pytest -q` 59 passed, secret greps clean.
+
+  | | R0 | R1 | R2 |
+  |---|---|---|---|
+  | hit@k | n/a | 28/28 | 28/28 |
+  | Faithfulness | 0.93 | 0.90 | 0.92 |
+  | Answer correctness | 0.64 | 0.63 | 0.69 |
+  | Context recall | n/a | 0.98 | 0.98 |
+  | Status correct | 32/32 | 31/32 (Q21) | 31/32 (Q21) |
+  | Valid citations | 28/28 | 27/27 | 27/27 |
+  | Input tokens / latency (median) | 117,412 / 4.5 s | 3,882 / 2.9 s | 4,184 / 3.0 s |
+
+  - **Reading answer correctness (for M5/M6):** Ragas' factual F1 counts true statements that are not in the reference answer as false positives. Q01 (correct): 2 reference facts matched, 5 extra true statements from the consultation report → 2 / (2 + ½·5) = 0.44. The metric scores "matches the reference and adds nothing", not "is correct"; that is why it sits well below faithfulness. Check it against the owner's "correct?" column in the M5 spot-check.
+- [x] Push `feat/m4-eval`, PR #7 (owner merges).
+
+## ⏳ Follow-up: margin numbers searchable — `fix/rz-searchable` (owner decision 2026-12-19)
+**When:** right after PR #7 (M4) is merged, so the M4 numbers are fixed in git before the fix; it can run during the M5 spot-check (M5 stays on M4's R2 run). **Must be done before the M6 deploy**: the demo ships `data/index/`, and users ask by Rz number.
+- [ ] `src/index.py`: embed and BM25-index `Rz N · heading + text` for RS chunks (locator in the *search* text only). `Chunk.text` stays unchanged, so generation prompts and R0 (≈ $5.80) are not affected.
+- [ ] Test: every RS chunk's indexed text contains its own "Rz N".
+- [ ] `python -m src.ingest` (only the 32 RS chunks need new embeddings), then `python -m eval.sensitivity` (parameters stay frozen; record the effect on hit@k and source_recall).
+- [ ] `python -m eval.run_eval --config R1` and `--config R2`: only questions whose sources change make new Gemini calls (at most ≈ $0.66); judge only on changed rows.
+- [ ] Before/after per changed question (Q21 at least) for results.md.
 
 ## ⏳ M5/M6 prep: write-up — `feat/m6-writeup`
+- [ ] Tell the evaluation story in `eval/results.md` §6 and the README "How it was built": the evaluation caught a retrieval gap (Finding 1), here is the cause, here is the before and after. A found and documented weakness, with M4's numbers kept as the headline and the fix shown separately. Also the judge-context bug: found by reading the judge's verdicts, fixed before any number was reported.
 - [ ] `eval/results.md` §1–4 and README data placeholders filled from the run only
 - [ ] `config/prices.yaml` from the official page (or left null)
 - [ ] `git grep -i "AIza"` empty; DoD checklist in CLAUDE.md checked
 - [ ] 🛑 Deployment (public repo + Streamlit Cloud) decided by the owner
+- [ ] README "How it was built" + corrected Stack line: drafted 2026-12-19, left uncommitted in the working tree until the owner approves it; then resolve its `<!-- M6: … -->` notes (judge outcome, R0 vs. R2 accuracy, demo key tier)
+
+Notes for the deployment decision (2026-12-19):
+- The demo needs only the committed `data/index/` and `GOOGLE_API_KEY` as a Streamlit secret. `data/cache/` and `eval/runs/` are git-ignored and not deployed.
+- On Streamlit Cloud every question, including the example buttons, makes live calls: one query embedding + one Helium answer on the R2 path, about $0.011 per question at the plan's prices (R2: $0.33 / 29 calls).
+- Billing on: anyone with the URL spends the credit. Billing off: Helium's 20 requests/day, then the demo fails. Options: a separate Google project for the demo with its own small credit; or commit the three example answers from `data/cache/llm/` (Q04, Q18, Q20 on the R2 path) so the buttons are free and instant.
+- The README's production section says "on the free tier, Google uses the data you send". Check that against the tier the demo key actually uses.
+- Optional: commit the final evaluation run folder (a few hundred KB) so every number in `results.md` can be traced.
