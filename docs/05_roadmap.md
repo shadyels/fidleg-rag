@@ -35,6 +35,20 @@ Status: ✅ merged · 🔄 in progress · ⏳ not started · 🛑 owner checkpoi
 - [x] `.streamlit/config.toml` (colours only) + `tests/test_app.py` (helpers, Quellen selection, ask() contract, AppTest empty state)
 - [x] Gate: runs locally, screenshot checked: Q04 `Beantwortet`, 2 Quellen incl. draft badge, cache hit; missing key shows the setup hint; `pytest -q` 51 passed, `pytest -m api` 2 passed
 
+## 🔄 Model switch before M3b — `feat/gen-thinking-level`
+Owner decisions 2026-12-19. Parameters are not frozen yet (that happens after M3b), so this is the last point to change them.
+- [x] `GEN_MODEL=gemini-helium`. Why: `gemini-3.6-flash` generation took 99–201 s per call, and Google names Helium as its upgrade. Old 3.6 cache entries deleted.
+- [x] `GEN_THINKING_LEVEL` (`.env`), passed as `ThinkingConfig(thinking_level=…)` and **part of the cache key**. Probe on the R2 path, Q04/Q18/Q20:
+  - `low`: all three correct, 3.0–5.0 s.
+  - `high`: correct, 12–19 s (Q20 not run: HTTP 503).
+  - → **`low`**, the lowest level that passes. The probe has only three questions; M4 is the real test.
+- [x] Rate limit for the Helium free tier (5 RPM, 20 RPD): 13 s between calls, 3 attempts (spec §8 said 4 s and 6 attempts).
+- [x] M2 gate re-run on Helium `low`: Q04, Q18 and Q20 `answered`, all citations valid, cache hits.
+- [x] Judge (option A): `nvidia/nemotron-3-ultra-550b-a55b` passed a one-call probe. It graded the Q20 version trap correctly, honoured the JSON schema, and took 37 s.
+  - `moonshotai/kimi-k3.1-pro` timed out (300 s).
+  - NVIDIA trial terms allow internal testing and evaluation only (§1.2, §1.4), so NVIDIA can be the judge but not the app's generator.
+- [ ] M4: 96 Helium generation calls at 20 RPD means a run over several days. The run is resumable through the disk cache.
+
 ## ⏳ M3b: sensitivity check — `feat/m3b-sensitivity`
 - [ ] `eval/sensitivity.py`: 12 combinations, hit@k, source_recall@k, flips
 - [ ] 🛑 Table + §9a decision rule shown to the owner; parameters frozen after confirmation
