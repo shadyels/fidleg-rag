@@ -54,7 +54,8 @@ def judge_llm(settings: Settings):
     from ragas.llms import llm_factory
     if not settings.nvidia_api_key:
         raise RuntimeError("NVIDIA_API_KEY is not set in .env (needed for the evaluation judge).")
-    # ponytail: no explicit rate limit; sequential calls plus the openai client's 429 backoff. Add spacing if NVIDIA 429s.
+    # ponytail: no explicit rate limit: sequential calls stay far below NVIDIA's 40 requests/min (owner, 2026-12-19),
+    # and the openai client backs off on 429. Add spacing if NVIDIA 429s.
     client = AsyncOpenAI(base_url=NVIDIA_BASE_URL, api_key=settings.nvidia_api_key, timeout=300, max_retries=3)
     return llm_factory(settings.judge_model, client=client, max_tokens=16384,
                        cache=DiskCacheBackend(str(ROOT / "data" / "cache" / "ragas" / settings.judge_model.replace("/", "_"))))
