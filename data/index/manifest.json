@@ -1,0 +1,26 @@
+{
+  "embed_model": "gemini-embedding-001",
+  "dimension": 768,
+  "chunking": {
+    "max_tokens": 400,
+    "overlap_tokens": 50
+  },
+  "chunk_count": 473,
+  "chunks_per_doc": {
+    "RS": 32,
+    "ERL": 47,
+    "ANH": 54,
+    "FIDLEG": 103,
+    "FIDLEV": 237
+  },
+  "version_dates": {
+    "RS": "2024-10-31",
+    "ERL": "2024-10-31",
+    "ANH": "2024-10-31",
+    "FIDLEG": "2026-10-01",
+    "FIDLEV": "2022-01-01"
+  },
+  "n_tokens_method": "approximation: len(text) / 4",
+  "built_at": "2026-12-19T07:40:47+00:00",
+  "git_commit": "e83f8a2"
+}

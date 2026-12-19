@@ -18,7 +18,7 @@ Status: ✅ merged · 🔄 in progress · ⏳ not started · 🛑 owner checkpoi
 - [x] `parse_akn.py` + `tests/test_parse_akn.py`: articles, no `authorialNote`, `Anhang<n>`, version date checked
 - [x] `chunk.py`: Chunk dataclass, ~400/50 token split, chunk IDs
 - [x] `src/index.py` + `src/ingest/__main__.py` + retry helper in `src/llm.py`: cached embeddings, L2-normalised, BM25, manifest
-- [ ] 🛑 `data/index/` built (473 chunks, 768 dims); not committed: the repo is public and redistribution of the source texts is an open point (Fachkonzept §12)
+- [x] `data/index/` built (473 chunks, 768 dims) and committed in M2: owner decision after checking Art. 5 URG, Fedlex (Art. 49 PublV) and FINMA terms; see README "Sources and rights"
 - [x] `tests/test_eval_keys.py`: every `expected_sources` key resolves
 - [x] Gate: `pytest -q` green (32 passed), chunk counts printed: RS 32, ERL 47, ANH 54, FIDLEG 103, FIDLEV 237 = 473
 
@@ -30,6 +30,7 @@ Status: ✅ merged · 🔄 in progress · ⏳ not started · 🛑 owner checkpoi
 
 ## ⏳ M3: Streamlit app — `feat/m3-app`
 - [ ] `src/app.py` per spec §10: disclaimer, example buttons, status badge, `[S#]` labels, Quellen expander, sidebar
+- [ ] Fedlex notice (Art. 49 Abs. 1 Bst. c PublV) next to the disclaimer; source texts shown apart from the answer
 - [ ] Gate: runs locally, screenshot checked
 
 ## ⏳ M3b: sensitivity check — `feat/m3b-sensitivity`

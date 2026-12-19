@@ -97,6 +97,7 @@ docs/                      ← functional concept, user stories, risk note, buil
 prompts/system_prompt.md   ← the system prompt (a design artefact, versioned)
 eval/                      ← evaluation set, results, method
 data/sources.yaml          ← source URLs and versions (raw files are downloaded, not committed)
+data/index/                ← the built index: chunk texts, embeddings, BM25, manifest
 src/                       ← ingestion, retrieval, generation, app
 tests/                     ← unit tests
 ```
@@ -112,6 +113,16 @@ streamlit run src/app.py
 python -m eval.sensitivity      # retrieval-only check of top-k and embedding size
 python -m eval.run_eval --config all
 ```
+
+## Sources and rights
+
+The corpus is five official German texts, listed with versions and URLs in `data/sources.yaml`. The committed index (`data/index/chunks.parquet`) contains their text, split into passages.
+
+- **Copyright:** under Art. 5 of the Swiss Copyright Act (URG, SR 231.1), acts, ordinances and other official enactments (para. 1 let. a) and reports issued by authorities (para. 1 let. c) are not protected by copyright. This covers FIDLEG, FIDLEV, FINMA Circular 2025/2 and its two FINMA reports.
+- **Fedlex texts (FIDLEG, FIDLEV):** reused under Art. 49 of the Publication Ordinance (PublV, SR 170.512.1). Dies ist keine amtliche Veröffentlichung. Massgebend ist allein die Veröffentlichung durch die Bundeskanzlei. The wording is unchanged; footnotes are omitted and the text is split into passages for retrieval.
+- **FINMA texts:** the authoritative versions are the PDFs on finma.ch (links in `data/sources.yaml`). Page headers and footers are removed during parsing.
+
+This is a portfolio project, not an official publication, and not legal advice.
 
 ## Author
 
