@@ -35,7 +35,7 @@ Status: ✅ merged · 🔄 in progress · ⏳ not started · 🛑 owner checkpoi
 - [x] `.streamlit/config.toml` (colours only) + `tests/test_app.py` (helpers, Quellen selection, ask() contract, AppTest empty state)
 - [x] Gate: runs locally, screenshot checked: Q04 `Beantwortet`, 2 Quellen incl. draft badge, cache hit; missing key shows the setup hint; `pytest -q` 51 passed, `pytest -m api` 2 passed
 
-## 🔄 Model switch before M3b — `feat/gen-thinking-level`
+## 🔄 Model switch before M3b — `feat/gen-thinking-level`, [PR #5](https://github.com/shadyels/fidleg-rag/pull/5)
 Owner decisions 2026-12-19. Parameters are not frozen yet (that happens after M3b), so this is the last point to change them.
 - [x] `GEN_MODEL=gemini-helium`. Why: `gemini-3.6-flash` generation took 99–201 s per call, and Google names Helium as its upgrade. Old 3.6 cache entries deleted.
 - [x] `GEN_THINKING_LEVEL` (`.env`), passed as `ThinkingConfig(thinking_level=…)` and **part of the cache key**. Probe on the R2 path, Q04/Q18/Q20:
