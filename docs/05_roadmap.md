@@ -28,14 +28,14 @@ Status: ✅ merged · 🔄 in progress · ⏳ not started · 🛑 owner checkpoi
 - [x] `src/generate.py`: prompt + `<sources>` block, JSON output, citation validation, R0 = all chunks as sources + `tests/test_generate.py` (R0 token check + fallback in M4)
 - [x] Gate: Q04 and Q18 `answered` from the CLI, all citations valid; re-run is a cache hit with no API call; `pytest -m api` 2 passed
 
-## 🔄 M3: Streamlit app — `feat/m3-app`, [PR #4](https://github.com/shadyels/fidleg-rag/pull/4)
+## ✅ M3: Streamlit app — `feat/m3-app`, [PR #4](https://github.com/shadyels/fidleg-rag/pull/4)
 - [x] `cited_ids()` extracted from `validate()` in `src/generate.py`, reused by the app
 - [x] `src/app.py` per spec §10: disclaimer, example buttons (Q04, Q18, Q20 from `eval_set.csv`), status badge (label + icon), `[S#]` as doc + locator labels, Quellen expander (cited passages only, page, Stand, draft badge, link), sidebar; R2 path (hybrid → generate)
 - [x] Fedlex notice (Art. 49 Abs. 1 Bst. c PublV) next to the disclaimer; source texts shown apart from the answer
 - [x] `.streamlit/config.toml` (colours only) + `tests/test_app.py` (helpers, Quellen selection, ask() contract, AppTest empty state)
 - [x] Gate: runs locally, screenshot checked: Q04 `Beantwortet`, 2 Quellen incl. draft badge, cache hit; missing key shows the setup hint; `pytest -q` 51 passed, `pytest -m api` 2 passed
 
-## 🔄 Model switch before M3b — `feat/gen-thinking-level`, [PR #5](https://github.com/shadyels/fidleg-rag/pull/5)
+## ✅ Model switch before M3b — `feat/gen-thinking-level`, [PR #5](https://github.com/shadyels/fidleg-rag/pull/5)
 Owner decisions 2026-12-19, made before M3b froze the parameters.
 - [x] `GEN_MODEL=gemini-helium`. Why: `gemini-3.6-flash` generation took 99–201 s per call, and Google names Helium as its upgrade. Old 3.6 cache entries deleted.
 - [x] `GEN_THINKING_LEVEL` (`.env`), passed as `ThinkingConfig(thinking_level=…)` and **part of the cache key**. Probe on the R2 path, Q04/Q18/Q20:
@@ -49,14 +49,14 @@ Owner decisions 2026-12-19, made before M3b froze the parameters.
   - NVIDIA trial terms allow internal testing and evaluation only (§1.2, §1.4), so NVIDIA can be the judge but not the app's generator.
   - Implementation is an M4 task (see below).
 
-## 🔄 M3b: sensitivity check — `feat/m3b-sensitivity`, [PR #6](https://github.com/shadyels/fidleg-rag/pull/6)
+## ✅ M3b: sensitivity check — `feat/m3b-sensitivity`, [PR #6](https://github.com/shadyels/fidleg-rag/pull/6)
 - [x] `eval/sensitivity.py`: 12 combinations, hit@k, source_recall@k, newly missed/hit vs. default. Decision rule 2 is a tested function. `hit_at_k`/`source_recall` are in `eval/metrics.py` for M4. About 28 embedding calls, no generation.
 - [x] 🛑 Table and §9a rule shown to the owner. Hybrid hit@k was 28/28 everywhere except k=4, so the rule decided on recall alone. Only hybrid 768/k=12 passes (+0.063 recall).
 - [x] Owner confirmed: **`top_k = 12`, `output_dimensionality = 768`, frozen for R0/R1/R2**. `data/index/` stays as it is, because the embedding size didn't change.
 - [x] `eval/results.md` §8 filled, including one observation for M4: dense beats hybrid on source_recall.
 - Note: the cached k=8 answers (Q04, Q18, Q20) no longer match. The app's example buttons and `pytest -m api` will each make one live Helium call per question the first time.
 
-## 🔄 M4: full evaluation — `feat/m4-eval`
+## ✅ M4: full evaluation — `feat/m4-eval`, [PR #7](https://github.com/shadyels/fidleg-rag/pull/7)
 Owner decisions 2026-12-19: generation on the paid Gemini tier; judge `nvidia/nemotron-3-ultra-550b-a55b` ("Ultra") through Ragas 0.4.4; `eval.r0_max_input_tokens: 250000` (free-tier TPM from AI Studio), set before any results.
 
 - [x] M4a judge wiring:
@@ -112,7 +112,7 @@ Owner decisions 2026-12-19: generation on the paid Gemini tier; judge `nvidia/ne
   - **Reading answer correctness (for M5/M6):** Ragas' factual F1 counts true statements that are not in the reference answer as false positives. Q01 (correct): 2 reference facts matched, 5 extra true statements from the consultation report → 2 / (2 + ½·5) = 0.44. The metric scores "matches the reference and adds nothing", not "is correct"; that is why it sits well below faithfulness. Check it against the owner's "correct?" column in the M5 spot-check.
 - [x] Push `feat/m4-eval`, PR #7 (owner merges).
 
-## ⏳ Follow-up: margin numbers searchable — `fix/rz-searchable` (owner decision 2026-12-19)
+## 🔄 Follow-up: margin numbers searchable — `fix/rz-searchable` (owner decision 2026-12-19)
 **When:** right after PR #7 (M4) is merged, so the M4 numbers are fixed in git before the fix; it can run during the M5 spot-check (M5 stays on M4's R2 run). **Must be done before the M6 deploy**: the demo ships `data/index/`, and users ask by Rz number.
 - [ ] `src/index.py`: embed and BM25-index `Rz N · heading + text` for RS chunks (locator in the *search* text only). `Chunk.text` stays unchanged, so generation prompts and R0 (≈ $5.80) are not affected.
 - [ ] Test: every RS chunk's indexed text contains its own "Rz N".
