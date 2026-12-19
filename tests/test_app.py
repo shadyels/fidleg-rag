@@ -1,9 +1,11 @@
 """App tests, offline: helpers are imported directly; the UI runs once through AppTest with no question."""
 from streamlit.testing.v1 import AppTest
 
+from src import app
 from src.app import cite_labels, cited_sources, pretty_locator, swiss_date
-from src.config import ROOT
+from src.config import ROOT, load_settings
 from src.ingest.chunk import Chunk
+from src.retrieve import ScoredChunk
 
 SHORTS = {"RS": "RS 2025/2", "FIDLEG": "FIDLEG"}
 
@@ -55,3 +57,19 @@ def test_cited_sources_skips_invalid_and_keeps_order():
     res = {"citations": ["S2", "S1", "S2", "S9", "Rz29"], "answer": "Text [S1] [S9].",
            "invalid_citations": ["S9", "Rz29"]}  # as validate() would report them
     assert cited_sources(res, chunks) == [chunks[1], chunks[0]]
+
+
+def test_ask_passes_chunks_not_scored_chunks_to_generate(monkeypatch):
+    chunk = _sources()[0]
+    seen = {}
+
+    def fake_generate(q, sources, settings):
+        seen["sources"] = sources
+        return {"status": "answered"}
+
+    monkeypatch.setattr(app, "hybrid", lambda q, k, index, settings: [ScoredChunk(chunk, 1.0, 1)])
+    monkeypatch.setattr(app, "generate", fake_generate)
+    r = {"settings": load_settings(), "index": None}
+    res = app.ask("Frage", r)
+    assert seen["sources"] == [chunk] and isinstance(seen["sources"][0], Chunk)
+    assert res == {"status": "answered", "chunks": [chunk]}

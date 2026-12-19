@@ -82,7 +82,7 @@ def ask(q: str, r: dict) -> dict | None:
     s = r["settings"]
     try:
         with st.spinner("Suche in den Quellen …"):
-            chunks = hybrid(q, s.params["retrieval"]["top_k"], r["index"], s)
+            chunks = [h.chunk for h in hybrid(q, s.params["retrieval"]["top_k"], r["index"], s)]
             return generate(q, chunks, s) | {"chunks": chunks}
     except RuntimeError:
         st.error("API-Schlüssel fehlt. Lokal GOOGLE_API_KEY in `.env` setzen, "
