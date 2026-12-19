@@ -1,7 +1,7 @@
 """App tests, offline: helpers are imported directly; the UI runs once through AppTest with no question."""
 from streamlit.testing.v1 import AppTest
 
-from src.app import cite_labels, pretty_locator, swiss_date
+from src.app import cite_labels, cited_sources, pretty_locator, swiss_date
 from src.config import ROOT
 from src.ingest.chunk import Chunk
 
@@ -48,3 +48,10 @@ def test_empty_question_does_not_ask():
     at = AppTest.from_file(str(ROOT / "src" / "app.py"), default_timeout=30).run()
     at.button[0].click().run()  # submit with an empty text area: must not call the API
     assert not at.exception and not at.error and not at.warning
+
+
+def test_cited_sources_skips_invalid_and_keeps_order():
+    chunks = _sources()
+    res = {"citations": ["S2", "S1", "S2", "S9", "Rz29"], "answer": "Text [S1] [S9].",
+           "invalid_citations": ["S9", "Rz29"]}  # as validate() would report them
+    assert cited_sources(res, chunks) == [chunks[1], chunks[0]]

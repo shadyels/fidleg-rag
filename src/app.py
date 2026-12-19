@@ -60,6 +60,13 @@ def cite_labels(answer: str, sources: list[Chunk], shorts: dict[str, str]) -> st
     return CITATION_GROUP.sub(lambda m: " ".join(badge(s) for s in re.findall(r"S\d+", m.group())), answer)
 
 
+def cited_sources(res: dict, chunks: list[Chunk]) -> list[Chunk]:
+    """The chunks behind the valid citations, in citation order. Trusts validate()'s verdict
+    (res["invalid_citations"]) instead of re-parsing, so a malformed id like "Rz29" cannot crash."""
+    bad = set(res["invalid_citations"])
+    return [chunks[int(s[1:]) - 1] for s in cited_ids(res) if s not in bad]
+
+
 @st.cache_resource
 def resources() -> dict:
     """Everything that is loaded once per server process."""
@@ -103,7 +110,7 @@ def show_result(res: dict, shorts: dict[str, str]) -> None:
         st.warning("Ungültige Zitate (nicht unter den Quellen): " + ", ".join(res["invalid_citations"]))
     st.caption(DISCLAIMER)
 
-    valid = [chunks[int(s[1:]) - 1] for s in cited_ids(res) if 1 <= int(s[1:]) <= len(chunks)]
+    valid = cited_sources(res, chunks)
     with st.expander(f"Quellen ({len(valid)})"):
         for c in valid:
             short = shorts.get(c.doc_id, c.doc_id)
