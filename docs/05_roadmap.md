@@ -22,7 +22,7 @@ Status: ✅ merged · 🔄 in progress · ⏳ not started · 🛑 owner checkpoi
 - [x] `tests/test_eval_keys.py`: every `expected_sources` key resolves
 - [x] Gate: `pytest -q` green (32 passed), chunk counts printed: RS 32, ERL 47, ANH 54, FIDLEG 103, FIDLEV 237 = 473
 
-## 🔄 M2: retrieval + generation — `feat/m2-generate`
+## 🔄 M2: retrieval + generation — `feat/m2-generate`, [PR #3](https://github.com/shadyels/fidleg-rag/pull/3)
 - [x] `src/retrieve.py` (`dense`, `bm25`, `hybrid` with RRF k=60) + `tests/test_retrieve.py`
 - [x] `src/llm.py`: disk cache, rate limit, backoff on 429/5xx, per-call token/latency log
 - [x] `src/generate.py`: prompt + `<sources>` block, JSON output, citation validation, R0 = all chunks as sources + `tests/test_generate.py` (R0 token check + fallback in M4)
