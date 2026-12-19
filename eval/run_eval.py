@@ -65,7 +65,7 @@ def judge_contexts(config: str, gen: dict, sources: list[Chunk]) -> list[str]:
     every judge call would carry the whole corpus. Citations outside S1..Sn are skipped."""
     if config != "R0":
         return [c.text for c in sources]
-    ids = cited_ids({"citations": gen["citations"], "answer": gen["answer"]})
+    ids = cited_ids(gen)
     return [sources[int(s[1:]) - 1].text for s in ids if s not in gen["invalid_citations"]]
 
 
@@ -140,14 +140,12 @@ def main() -> int:
     }
     llm = judge_llm(settings)
     for config in configs:
-        s = settings
-        if config == "R0":
-            # one R0 prompt uses most of a minute's token budget, so space the calls by it; the cache
-            # key doesn't include rate_limit, so R0 answers stay cacheable
-            rl = {**settings.params["rate_limit"],
-                  "min_seconds_between_calls": max(settings.params["rate_limit"]["min_seconds_between_calls"],
-                                                   60 * r0["tokens"] / r0["tpm"])}
-            s = dataclasses.replace(settings, params={**settings.params, "rate_limit": rl})
+        # R0: at most tpm // tokens whole prompts per minute (+1 s margin), else a 60 s window can
+        # hold one prompt too many and 429. The cache key ignores rate_limit, so answers stay cached.
+        rl = settings.params["rate_limit"]
+        gap = max(rl["min_seconds_between_calls"], 60 / max(1, r0["tpm"] // r0["tokens"]) + 1) if r0 else 0
+        s = dataclasses.replace(settings, params={**settings.params, "rate_limit": {
+            **rl, "min_seconds_between_calls": gap}}) if config == "R0" else settings
         with open(run_dir / f"{config}.jsonl", "w", encoding="utf-8") as out:
             meta["new_generation_calls"][config] = run_config(config, questions, index, s, llm, out)
         (run_dir / "run_meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")

@@ -65,7 +65,7 @@ def headline(rows: list[dict]) -> dict[str, str]:
         "q29_32": count([r for r in rows if r["id"] in {"Q29", "Q30", "Q31", "Q32"}], "status_correct"),
         "q28": ("yes" if q28[0]["gen"]["status"] != "answered" else "no") if q28 else "n/a",
         "traps": "manual",
-        "cite": f"{sum(r['citation_valid'] for r in answered)}/{len(answered)}" if answered else "n/a",
+        "cite": count(answered, "citation_valid"),
         "tokens": f"{median(r['gen']['input_tokens'] for r in rows):.0f}",
         "latency": f"{median(r['gen']['latency_s'] for r in rows):.1f}",
         "cost": "n/a (config/prices.yaml not filled)",
@@ -126,7 +126,7 @@ def main() -> int:
     run_dir = ROOT / "eval" / "runs" / ap.parse_args().run
     meta = json.loads((run_dir / "run_meta.json").read_text(encoding="utf-8"))
     runs = {c: [json.loads(line) for line in (run_dir / f"{c}.jsonl").read_text(encoding="utf-8").splitlines()]
-            for c in CONFIGS if (run_dir / f"{c}.jsonl").exists()}
+            for c in meta["new_generation_calls"]}  # only configs that finished: a crash leaves a partial jsonl
     questions = load_questions()
     n_reviewed = sum(q["reviewed_by_author"].strip().lower() == "yes" for q in questions)
     print("## 1. Run metadata\n\n" + section1(meta, n_reviewed, len(questions)))

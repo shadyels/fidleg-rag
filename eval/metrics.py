@@ -2,6 +2,7 @@
 Ragas judge scores. Ragas and openai are imported inside the judge functions, so the offline tests
 and the sensitivity check don't need them."""
 import asyncio
+import math
 
 from src.config import NVIDIA_BASE_URL, ROOT, Settings
 
@@ -44,8 +45,9 @@ def citation_valid(gen: dict) -> bool:
 
 
 def judge_llm(settings: Settings):
-    """The Ragas judge on NVIDIA's OpenAI-compatible endpoint, disk-cached under data/cache/ragas
-    (a re-run makes no judge calls). max_tokens is high because reasoning tokens count against it:
+    """The Ragas judge on NVIDIA's OpenAI-compatible endpoint, disk-cached (a re-run makes no judge
+    calls). One cache folder per judge model: Ragas' cache key holds the prompt but not the model,
+    so a shared folder would serve one judge's verdicts as another's. max_tokens is high because reasoning tokens count against it:
     at 4096, nemotron-3.5-lightning ran out before the JSON on all three metrics (M4a probe)."""
     from openai import AsyncOpenAI
     from ragas.cache import DiskCacheBackend
@@ -55,7 +57,7 @@ def judge_llm(settings: Settings):
     # ponytail: no explicit rate limit; sequential calls plus the openai client's 429 backoff. Add spacing if NVIDIA 429s.
     client = AsyncOpenAI(base_url=NVIDIA_BASE_URL, api_key=settings.nvidia_api_key, timeout=300, max_retries=3)
     return llm_factory(settings.judge_model, client=client, max_tokens=16384,
-                       cache=DiskCacheBackend(str(ROOT / "data" / "cache" / "ragas")))
+                       cache=DiskCacheBackend(str(ROOT / "data" / "cache" / "ragas" / settings.judge_model.replace("/", "_"))))
 
 
 def ragas_scores(llm, question: str, answer: str, contexts: list[str], reference: str,
@@ -69,13 +71,16 @@ def ragas_scores(llm, question: str, answer: str, contexts: list[str], reference
             "answer_correctness": (AnswerCorrectness(llm=llm, weights=[1.0, 0.0]),
                                    dict(user_input=question, response=answer, reference=reference)),
             "context_recall": (ContextRecall(llm=llm), dict(user_input=question, retrieved_contexts=contexts, reference=reference))}
-    scores, errors = {}, []
+    if not recall:
+        del jobs["context_recall"]
+    scores, errors = dict.fromkeys(["faithfulness", "answer_correctness", "context_recall"]), []
     for name, (metric, kwargs) in jobs.items():
-        scores[name] = None
-        if name == "context_recall" and not recall:
-            continue
         try:
-            scores[name] = float(_LOOP.run_until_complete(metric.ascore(**kwargs)).value)
+            value = float(_LOOP.run_until_complete(metric.ascore(**kwargs)).value)
+            if math.isnan(value):  # Ragas returns NaN, not an error, when the judge finds no statements
+                errors.append(f"{name}: judge returned NaN")
+            else:
+                scores[name] = value
         except Exception as e:  # judge/HTTP/parse error of any kind: record it, keep the run going
             errors.append(f"{name}: {type(e).__name__}: {str(e)[:300]}")
     return scores, errors
