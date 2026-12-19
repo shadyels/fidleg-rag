@@ -36,7 +36,7 @@ Status: ✅ merged · 🔄 in progress · ⏳ not started · 🛑 owner checkpoi
 - [x] Gate: runs locally, screenshot checked: Q04 `Beantwortet`, 2 Quellen incl. draft badge, cache hit; missing key shows the setup hint; `pytest -q` 51 passed, `pytest -m api` 2 passed
 
 ## 🔄 Model switch before M3b — `feat/gen-thinking-level`, [PR #5](https://github.com/shadyels/fidleg-rag/pull/5)
-Owner decisions 2026-12-19. Parameters are not frozen yet (that happens after M3b), so this is the last point to change them.
+Owner decisions 2026-12-19, made before M3b froze the parameters.
 - [x] `GEN_MODEL=gemini-helium`. Why: `gemini-3.6-flash` generation took 99–201 s per call, and Google names Helium as its upgrade. Old 3.6 cache entries deleted.
 - [x] `GEN_THINKING_LEVEL` (`.env`), passed as `ThinkingConfig(thinking_level=…)` and **part of the cache key**. Probe on the R2 path, Q04/Q18/Q20:
   - `low`: all three correct, 3.0–5.0 s.
@@ -49,10 +49,12 @@ Owner decisions 2026-12-19. Parameters are not frozen yet (that happens after M3
   - NVIDIA trial terms allow internal testing and evaluation only (§1.2, §1.4), so NVIDIA can be the judge but not the app's generator.
   - Implementation is an M4 task (see below).
 
-## ⏳ M3b: sensitivity check — `feat/m3b-sensitivity`
-- [ ] `eval/sensitivity.py`: 12 combinations, hit@k, source_recall@k, flips
-- [ ] 🛑 Table + §9a decision rule shown to the owner; parameters frozen after confirmation
-- [ ] `eval/results.md` §8 filled
+## 🔄 M3b: sensitivity check — `feat/m3b-sensitivity`, [PR #6](https://github.com/shadyels/fidleg-rag/pull/6)
+- [x] `eval/sensitivity.py`: 12 combinations, hit@k, source_recall@k, newly missed/hit vs. default. Decision rule 2 is a tested function. `hit_at_k`/`source_recall` are in `eval/metrics.py` for M4. About 28 embedding calls, no generation.
+- [x] 🛑 Table and §9a rule shown to the owner. Hybrid hit@k was 28/28 everywhere except k=4, so the rule decided on recall alone. Only hybrid 768/k=12 passes (+0.063 recall).
+- [x] Owner confirmed: **`top_k = 12`, `output_dimensionality = 768`, frozen for R0/R1/R2**. `data/index/` stays as it is, because the embedding size didn't change.
+- [x] `eval/results.md` §8 filled, including one observation for M4: dense beats hybrid on source_recall.
+- Note: the cached k=8 answers (Q04, Q18, Q20) no longer match. The app's example buttons and `pytest -m api` will each make one live Helium call per question the first time.
 
 ## ⏳ M4: full evaluation — `feat/m4-eval`
 - [ ] NVIDIA judge, decided in the model switch above:

@@ -95,22 +95,26 @@ Starting values `top_k = 8` and `output_dimensionality = 768` were chosen by jud
 
 | Retriever | Embedding size | top_k | hit@k | source_recall@k | Newly missed vs. default | Newly hit vs. default |
 |---|---|---|---|---|---|---|
-| dense | 768 | 4 | {{}} | {{}} | {{}} | {{}} |
-| dense | 768 | 8 *(default)* | {{}} | {{}} | — | — |
-| dense | 768 | 12 | {{}} | {{}} | {{}} | {{}} |
-| dense | 3072 | 4 | {{}} | {{}} | {{}} | {{}} |
-| dense | 3072 | 8 | {{}} | {{}} | {{}} | {{}} |
-| dense | 3072 | 12 | {{}} | {{}} | {{}} | {{}} |
-| hybrid | 768 | 4 | {{}} | {{}} | {{}} | {{}} |
-| hybrid | 768 | 8 *(default)* | {{}} | {{}} | — | — |
-| hybrid | 768 | 12 | {{}} | {{}} | {{}} | {{}} |
-| hybrid | 3072 | 4 | {{}} | {{}} | {{}} | {{}} |
-| hybrid | 3072 | 8 | {{}} | {{}} | {{}} | {{}} |
-| hybrid | 3072 | 12 | {{}} | {{}} | {{}} | {{}} |
+| dense | 768 | 4 | 27/28 | 0.697 | Q02 | none |
+| dense | 768 | 8 *(default)* | 28/28 | 0.875 | — | — |
+| dense | 768 | 12 | 28/28 | 0.929 | none | none |
+| dense | 3072 | 4 | 27/28 | 0.697 | Q02 | none |
+| dense | 3072 | 8 | 28/28 | 0.859 | none | none |
+| dense | 3072 | 12 | 28/28 | 0.929 | none | none |
+| hybrid | 768 | 4 | 28/28 | 0.733 | none | none |
+| hybrid | 768 | 8 *(default)* | 28/28 | 0.823 | — | — |
+| hybrid | 768 | 12 | 28/28 | 0.886 | none | none |
+| hybrid | 3072 | 4 | 28/28 | 0.733 | none | none |
+| hybrid | 3072 | 8 | 28/28 | 0.823 | none | none |
+| hybrid | 3072 | 12 | 28/28 | 0.868 | none | none |
+
+Run `sens-20261219-151405` (`eval/runs/`, git-ignored), commit `7059c66`. "Newly missed/hit" is relative to the same retriever's default. The 3072 index was built once from the same 473 chunks (`data/index_3072/`, not deployed).
 
 **Decision rule (fixed before running):** keep the defaults unless another combination improves hybrid hit@k by ≥ 2 of 28 questions or source_recall@k by ≥ 0.05, with no new misses on Q20–Q21. If options are equal, choose the smaller top_k and the smaller embedding size.
 
-**Chosen:** top_k = {{}}, output_dimensionality = {{}}. **Reason:** {{one sentence citing the table}}
+**Chosen:** top_k = 12, output_dimensionality = 768 (confirmed by the author, 2026-12-19). **Reason:** hybrid hit@k is already 28/28 at the defaults, so rule 2 can only be met through recall. Hybrid 768/k=12 is the only combination that passes: source_recall@k rises from 0.823 to 0.886 (+0.063 ≥ 0.05), with no new miss on Q20–Q21. Hybrid 3072/k=12 reaches only +0.045, and 3072 dims improve nothing over 768.
+
+**Observation for §3:** dense has higher source_recall@k than hybrid at k = 8 (0.875 vs 0.823) and at k = 12 (0.929 vs 0.886), with equal hit@k. R1 (dense) vs R2 (hybrid) in the main evaluation tests whether this carries over to answers.
 
 **Limitation:** the parameters were chosen and then evaluated on the same 28 questions, so the headline numbers in §3 are slightly optimistic. A held-out question set is in the backlog.
 
