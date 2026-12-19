@@ -21,6 +21,6 @@
     "FIDLEV": "2022-01-01"
   },
   "n_tokens_method": "approximation: len(text) / 4",
-  "built_at": "2026-12-19T07:40:47+00:00",
-  "git_commit": "e83f8a2"
+  "built_at": "2026-12-19T23:39:20+00:00",
+  "git_commit": "ac5adf8"
 }
