@@ -21,6 +21,14 @@ CATEGORY_ROWS = [("fact_circular", ["fact_circular"]), ("cross_doc", ["cross_doc
                  ("not_covered / advice / ambiguous", ["not_covered", "out_of_scope_advice", "ambiguous"])]
 
 
+def load_run(run_id: str) -> tuple[dict, dict[str, list[dict]]]:
+    """(run_meta, {config: rows}) for the configs the run finished: a crash leaves a partial jsonl."""
+    run_dir = ROOT / "eval" / "runs" / run_id
+    meta = json.loads((run_dir / "run_meta.json").read_text(encoding="utf-8"))
+    return meta, {c: [json.loads(line) for line in (run_dir / f"{c}.jsonl").read_text(encoding="utf-8").splitlines()]
+                  for c in meta["new_generation_calls"]}
+
+
 def count(rows: list[dict], key: str) -> str:
     """'x/n' over the rows where the metric was computed (None = not applicable)."""
     vals = [r[key] for r in rows if r[key] is not None]
@@ -124,10 +132,9 @@ def write_spotcheck(rows: list[dict], expected: dict[str, str], path) -> None:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--run", required=True, help="run id, a folder name under eval/runs/")
-    run_dir = ROOT / "eval" / "runs" / ap.parse_args().run
-    meta = json.loads((run_dir / "run_meta.json").read_text(encoding="utf-8"))
-    runs = {c: [json.loads(line) for line in (run_dir / f"{c}.jsonl").read_text(encoding="utf-8").splitlines()]
-            for c in meta["new_generation_calls"]}  # only configs that finished: a crash leaves a partial jsonl
+    run_id = ap.parse_args().run
+    run_dir = ROOT / "eval" / "runs" / run_id
+    meta, runs = load_run(run_id)
     questions = load_questions()
     n_reviewed = sum(q["reviewed_by_author"].strip().lower() == "yes" for q in questions)
     print("## 1. Run metadata\n\n" + section1(meta, n_reviewed, len(questions)))
