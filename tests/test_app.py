@@ -22,6 +22,7 @@ def test_cite_labels_group_gives_one_badge_per_id():
 
 def test_cite_labels_unknown_id_is_red_badge():
     assert ":red-badge[S9 ?]" in cite_labels("Falsch [S9].", _sources(), SHORTS)
+    assert ":red-badge[S01 ?]" in cite_labels("Inline [S01].", _sources(), SHORTS)  # validate() flags it
 
 
 def test_pretty_locator():
