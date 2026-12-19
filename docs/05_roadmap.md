@@ -9,7 +9,7 @@ Status: ✅ merged · 🔄 in progress · ⏳ not started · 🛑 owner checkpoi
 - [x] `.env.example`, `.gitignore` (raw data, caches, 3072 index, eval runs)
 - [x] venv (Python 3.13.5), both requirements files installed and pinned
 - [x] `src/config.py`, `src/check_models.py`
-- [ ] 🛑 Owner runs `python -m src.check_models` and confirms the model IDs
+- [x] 🛑 Owner runs `python -m src.check_models` and confirms the model IDs (gemini-3.6-flash, gemini-3.5-flash-lite, gemini-embedding-001; all OK)
 
 ## ✅ M1: ingest → index — `feat/m1-ingest`, [PR #2](https://github.com/shadyels/fidleg-rag/pull/2)
 - [x] `src/ingest/download.py`: sources.yaml → `data/raw/`, rejects HTML
@@ -18,7 +18,7 @@ Status: ✅ merged · 🔄 in progress · ⏳ not started · 🛑 owner checkpoi
 - [x] `parse_akn.py` + `tests/test_parse_akn.py`: articles, no `authorialNote`, `Anhang<n>`, version date checked
 - [x] `chunk.py`: Chunk dataclass, ~400/50 token split, chunk IDs
 - [x] `src/index.py` + `src/ingest/__main__.py` + retry helper in `src/llm.py`: cached embeddings, L2-normalised, BM25, manifest
-- [ ] 🛑 `data/index/` built and committed: blocked until `.env` exists and the model check passes
+- [ ] 🛑 `data/index/` built (473 chunks, 768 dims); not committed: the repo is public and redistribution of the source texts is an open point (Fachkonzept §12)
 - [x] `tests/test_eval_keys.py`: every `expected_sources` key resolves
 - [x] Gate: `pytest -q` green (32 passed), chunk counts printed: RS 32, ERL 47, ANH 54, FIDLEG 103, FIDLEV 237 = 473
 
@@ -26,7 +26,7 @@ Status: ✅ merged · 🔄 in progress · ⏳ not started · 🛑 owner checkpoi
 - [x] `src/retrieve.py` (`dense`, `bm25`, `hybrid` with RRF k=60) + `tests/test_retrieve.py`
 - [x] `src/llm.py`: disk cache, rate limit, backoff on 429/5xx, per-call token/latency log
 - [x] `src/generate.py`: prompt + `<sources>` block, JSON output, citation validation, R0 = all chunks as sources + `tests/test_generate.py` (R0 token check + fallback in M4)
-- [ ] 🛑 Gate: Q04 and Q18 answered from the CLI with valid citations; `pytest -m api` passes — waiting for model confirmation + `data/index/`
+- [x] Gate: Q04 and Q18 `answered` from the CLI, all citations valid; re-run is a cache hit with no API call; `pytest -m api` 2 passed
 
 ## ⏳ M3: Streamlit app — `feat/m3-app`
 - [ ] `src/app.py` per spec §10: disclaimer, example buttons, status badge, `[S#]` labels, Quellen expander, sidebar
