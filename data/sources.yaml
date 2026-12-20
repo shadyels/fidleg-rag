@@ -1,5 +1,5 @@
 # Official sources for the corpus. Raw files are downloaded to data/raw/ (git-ignored).
-# Verified 2026-12-18. src/ingest.py must record the actual version date it finds in each file
+# Verified 2026-12-18. src/ingest/ must record the actual version date it finds in each file
 # and fail loudly if a download returns HTML instead of the expected format.
 
 sources:

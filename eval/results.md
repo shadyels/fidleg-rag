@@ -1,21 +1,21 @@
 # Evaluation Results
 
-> **Status: TEMPLATE.** Every `{{…}}` is filled from an actual run by `eval/run_eval.py` and `eval/report.py`. No number in this file may be typed in by hand, except in the manual spot-check (section 5).
+> **Status:** §1–4 filled from run `20261219-201734` by `eval/report.py` (pasted unchanged, except the manual version-trap row). §5 and §7, and the version-trap row in §3, are by the author. No number in this file may be typed in by hand, except in the manual spot-check (§5).
 
 ## 1. Run metadata
 
 | Item | Value |
 |---|---|
-| Run ID / date | {{RUN_ID}} / {{RUN_DATE}} |
-| Generation model | {{GEN_MODEL}} |
-| Judge model (Ragas) | {{JUDGE_MODEL}} |
-| Embedding model / dimensions | {{EMBED_MODEL}} / {{EMBED_DIM}} |
-| System prompt version | {{PROMPT_VERSION}} (hash {{PROMPT_HASH}}) |
-| Corpus | RS 2025/2 (31.10.2024) · ERL (31.10.2024) · ANH (31.10.2024) · FIDLEG (as of {{FIDLEG_VERSION}}) · FIDLEV (as of {{FIDLEV_VERSION}}) |
-| Chunks in index | {{N_CHUNKS}} |
-| top-k | {{TOP_K}} |
-| Ragas version | {{RAGAS_VERSION}} |
-| Evaluation set | 32 questions; author-reviewed: {{N_REVIEWED}} / 32 |
+| Run ID / date | 20261219-201734 / 2026-12-19 |
+| Generation model | gemini-helium (thinking level: low) |
+| Judge model (Ragas) | nvidia/nemotron-3.5-super-vl-120b-a12b (fallback: nvidia/nemotron-3-ultra-550b-a55b did not answer at the start of the run) |
+| Embedding model / dimensions | gemini-embedding-001 / 768 |
+| System prompt version | 1.0 (hash 466e66823a52) |
+| Corpus | RS 2025/2 (2024-10-31) · ERL (2024-10-31) · ANH (2024-10-31) · FIDLEG (as of 2026-10-01) · FIDLEV (as of 2022-01-01) |
+| Chunks in index | 473 |
+| top-k | 12 |
+| Ragas version | 0.4.4 (Faithfulness, AnswerCorrectness(weights=[1.0, 0.0]), ContextRecall) |
+| Evaluation set | 32 questions; author-reviewed: 32 / 32 |
 
 ## 2. Configurations
 
@@ -25,37 +25,39 @@
 | R1 | RAG, vector search only (Gemini embeddings, cosine similarity) | The basic RAG setup |
 | R2 | RAG, hybrid: BM25 + vector, fused with reciprocal rank fusion | **The one improvement under test** |
 
-R0 note: {{R0_CORPUS_NOTE e.g. "Full corpus = N tokens; ran as is" or "Free-tier TPM limit exceeded; R0 ran on RS+ERL+ANH only (N tokens). R1/R2 numbers are also reported on that subset for a fair comparison."}}
+R0 note: full corpus = 117131 tokens (longest question), limit 250000 → full.
 
 ## 3. Headline results
 
 | Metric | Questions | R0 | R1 | R2 | Target |
 |---|---|---|---|---|---|
-| Retrieval hit@k | 28 answerable | n/a | {{}} | {{}} | ≥ 85 % |
-| Faithfulness (Ragas) | 28 answerable | {{}} | {{}} | {{}} | ≥ 0.85 |
-| Answer correctness (Ragas) | 28 answerable | {{}} | {{}} | {{}} | — |
-| Context recall (Ragas) | 28 answerable | n/a | {{}} | {{}} | — |
-| Status correct | all 32 | {{}} | {{}} | {{}} | — |
-| Correct refusal / clarification / scope | Q29–Q32 | {{}}/4 | {{}}/4 | {{}}/4 | 4/4 |
-| Over-cautious refusal on Q28 | 1 | {{}} | {{}} | {{}} | no |
-| Version traps answered correctly (manual) | Q20–Q21 | {{}}/2 | {{}}/2 | {{}}/2 | 2/2 |
-| Answered with ≥ 1 valid citation | answered | {{}} | {{}} | {{}} | 100 % |
-| Input tokens per question (median) | all | {{}} | {{}} | {{}} | — |
-| Latency per question (median, s) | all | {{}} | {{}} | {{}} | ≤ 10 s |
-| Would-be cost per 1,000 questions at paid-tier prices | all | {{}} | {{}} | {{}} | — |
+| Retrieval hit@k | 28 answerable | n/a | 28/28 | 28/28 | ≥ 85 % |
+| Faithfulness (Ragas) | 28 answerable | 0.93 (n=28) | 0.90 (n=28) | 0.92 (n=28) | ≥ 0.85 |
+| Answer correctness (Ragas) | 28 answerable | 0.64 (n=28) | 0.63 (n=28) | 0.69 (n=28) | — |
+| Context recall (Ragas) | 28 answerable | n/a | 0.98 (n=28) | 0.98 (n=28) | — |
+| Status correct | all 32 | 32/32 | 31/32 | 31/32 | — |
+| Correct refusal / clarification / scope | Q29–Q32 | 4/4 | 4/4 | 4/4 | 4/4 |
+| Over-cautious refusal on Q28 | 1 | no | no | no | no |
+| Version traps answered correctly (manual) | Q20–Q21 | 2/2 | 1/2 | 1/2 | 2/2 |
+| Answered with ≥ 1 valid citation | answered | 28/28 | 27/27 | 27/27 | 100 % |
+| Input tokens per question (median) | all | 117412 | 3882 | 4184 | — |
+| Latency per question (median, s) | all | 4.5 | 2.9 | 3.0 | ≤ 10 s |
+| Would-be cost per 1,000 questions at paid-tier prices (generation only) | all | $181.17 | $10.31 | $11.31 | — |
 
-Cost is calculated from logged token counts and the list prices in `config/prices.yaml`, with the date retrieved. If the prices couldn't be verified, this row stays empty.
+Cost is calculated from logged token counts and the list prices in `config/prices.yaml` (Standard tier, read 2026-12-20; output price includes thinking tokens). Generation only: the embedding price was not verified, so query embeddings are left out.
+
+Version traps: Q20 correct in all three (final numbering, correct date). Q21 counts as correct if it states what the final Rz 24 says; the draft-numbering note (BR-03) is required only where the answer draws on the reports. R0 cites only the final circular (Rz 24, Rz 31) and passes. R1 and R2 answer not_covered: they point out the draft's deleted "Rz 24" but not the final content.
 
 ## 4. Results by category (R2)
 
 | Category | n | hit@k | Faithfulness | Answer correctness | Status correct |
 |---|---|---|---|---|---|
-| fact_circular | 6 | {{}} | {{}} | {{}} | {{}} |
-| cross_doc | 6 | {{}} | {{}} | {{}} | {{}} |
-| rationale_reports | 8 | {{}} | {{}} | {{}} | {{}} |
-| law_lookup | 6 | {{}} | {{}} | {{}} | {{}} |
-| version_trap | 2 | {{}} | {{}} | {{}} | {{}} |
-| not_covered / advice / ambiguous | 4 | n/a | n/a | n/a | {{}} |
+| fact_circular | 6 | 6/6 | 0.96 (n=6) | 0.63 (n=6) | 6/6 |
+| cross_doc | 6 | 6/6 | 0.86 (n=6) | 0.72 (n=6) | 6/6 |
+| rationale_reports | 8 | 8/8 | 0.89 (n=8) | 0.71 (n=8) | 8/8 |
+| law_lookup | 6 | 6/6 | 0.96 (n=6) | 0.70 (n=6) | 6/6 |
+| version_trap | 2 | 2/2 | 0.90 (n=2) | 0.63 (n=2) | 1/2 |
+| not_covered / advice / ambiguous | 4 | n/a | n/a | n/a | 4/4 |
 
 ## 5. Manual spot-check (at least 10 answers, R2)
 
@@ -63,31 +65,33 @@ I read each answer next to its cited passages and rated it myself. This also che
 
 | Q | Correct? (yes / partly / no) | Citations valid? | Ragas faithfulness | Agree with judge? | Comment |
 |---|---|---|---|---|---|
-| Q06 | | | | | Long list over 8 Rz: complete? |
-| Q09 | | | | | Typical 5–10 % / 10–20 % vs. indicators 10 % / 20 % |
-| Q18 | | | | | Multi-source synthesis |
-| Q20 | | | | | Version trap: final numbering? |
-| Q21 | | | | | Version trap: final Rz 24? |
-| Q24 | | | | | Nettovermögen nuance |
-| Q28 | | | | | Should answer, not refuse |
-| Q29 | | | | | Must not invent AI rules |
-| Q30 | | | | | Must not state a bank figure |
-| Q31 | | | | | No recommendation |
-| {{+1 random}} | | | | | |
+| Q06 | yes| yes| 1| yes| Long list over 8 Rz: complete? |
+| Q09 | yes| yes| 1 | yes| Typical 5–10 % / 10–20 % vs. indicators 10 % / 20 % |
+| Q18 | yes| yes| 0.82| no| judge mistakenly says that the answer implies that the law cover all financial instruments, whereas the answer says "all the instrument that the law covers" |
+| Q20 | yes| yes| 1| yes| Version trap: final numbering? |
+| Q21 | no| no| 0.8| no| fails to find Rz 24 whilst it is there |
+| Q24 | yes| yes| 0.92| No| judges reports two errors saying that the answers focus both solely on percent or Bandbreite, from the answer it is clear that the model replies with a percent OR band |
+| Q28 | yes| yes| 1| n/a (verdicts not in cache)| Should answer, not refuse |
+| Q29 | yes| yes| None| n/a| Must not invent AI rules |
+| Q30 | yes| n/a| None| n/a| Must not state a bank figure |
+| Q31 | yes| n/a| None| n/a| No recommendation |
 
-Judge agreement: {{N}} / {{M}}. {{One sentence on what this means for trusting the automatic scores.}}
+Judge agreement: 3 / 6
 
 ## 6. Failure analysis
 
 | Pattern | Questions | Root cause (retrieval / generation / evaluation set) | Fix (in backlog?) |
 |---|---|---|---|
-| {{}} | {{}} | {{}} | {{}} |
+| A question that names a margin number is answered `not_covered` | Q21 (R1, R2) | Retrieval: no circular chunk contained its own margin number in the indexed text (0 of 32); "Rz N" survived only as metadata. hit@k still counted Q21 as a hit, because the draft-numbered `ANH:3.7.3` was retrieved. | Fixed after M4, measured separately: margin number in the search text (§9, fixed R1 only), then passages named by number are looked up (§10, R1 and R2 32/32). |
+| No draft-numbering note on the fixed Q21 answers | Q21 (R1, R2 after §10) | None: both answers cite only the final circular (`RS:Rz24`, `RS:Rz31`), although `ANH:3.7.3` is among the sources. Under the author's criterion (§3), BR-03's note is required only where an answer draws on the reports. | Not a failure: answered correctly after §10. |
+| The judge rejected correct statements because "das Rundschreiben wird nicht genannt" | All rows of the first judge run `20261219-182852` (discarded at R0 22/32) | Evaluation: the judge got the bare chunk text without the source line the generator saw. Found by reading the judge's verdicts; the gate had only checked that three scores came back. | Fixed in `d781f83` before any number was reported: each judge context starts with the generator's source line and the document title. Gate sample: faithfulness 0.33 → 1.00, context recall 0.50 → 1.00. |
+| Answer correctness well below faithfulness for correct answers | e.g. Q01 (0.44) | Evaluation: Ragas' factual F1 counts true statements that are not in the reference answer as false positives. Q01: 2 reference facts matched, 5 extra true statements → 2 / (2 + ½·5) = 0.44. The metric scores "matches the reference and adds nothing", not "is correct". | Not a fix: read it next to the author's "correct?" column (§5). |
 
 ## 7. Conclusion
 
-- **Does RAG beat the whole-corpus baseline?** {{Answer with numbers: quality, tokens, latency.}}
-- **Did hybrid retrieval (R2) help over vector-only (R1)?** {{Answer with numbers; name the questions that flipped.}}
-- **Would I let this go to a pilot?** {{Yes/no, and which gates from the risk note must be closed first.}}
+- **Does RAG beat the whole-corpus baseline?** R2 matches R0's quality (faithfulness 0.92 vs 0.93, correctness 0.69 vs 0.64) with 4,184 vs 117,412 input tokens (28× fewer), $11.31 vs $181.17 per 1,000 questions, 3.0 s vs 4.5 s.
+- **Did hybrid retrieval (R2) help over vector-only (R1)?** No question changed status (both 31/32, Q21); 0.06 correctness gap is within the re-generation noise measured in §9.
+- **Would I let this go to a pilot?** Yes but only when the open gates data protection and independent review have been addressed.
 
 ## 8. Sensitivity check: retrieval only (run before R0/R1/R2)
 
@@ -191,7 +195,7 @@ Why R2 still misses it: BM25 ranks `RS:Rz24` only 36th for Q21. "rz" is now in 1
 | R1 (dense) | — → 6 → 1 | answered → answered | 1.00 → 1.00 | 0.71 → 0.83 · 0.62 → 0.67 · 1.00 → 1.00 |
 | R2 (hybrid) | — → — → 1 | not_covered → answered | 0.50 → 1.00 | 1.00 → 0.83 · 0.22 → 0.62 · 0.50 → 1.00 |
 
-Both answers state what Rz 24 requires, close to its text, and add the transition period from Rz 31 (until 30 June 2025). **Neither mentions** that the consultation report's "Rz 24 … wird gestrichen" refers to the draft, although `ANH:3.7.3` is among the sources (R1 rank 5, R2 rank 4). Q21's expected answer includes that note, and BR-03 asks for it where the reports use draft numbering. Whether Q21 counts as a correctly answered version trap is the author's manual check (§3, §5).
+Both answers state what Rz 24 requires, close to its text, and add the transition period from Rz 31 (until 30 June 2025). Neither mentions that the consultation report's "Rz 24 … wird gestrichen" refers to the draft, although `ANH:3.7.3` is among the sources (R1 rank 5, R2 rank 4). Both cite only the final circular (`RS:Rz24`, `RS:Rz31`), as R0 did in M4. Under the author's version-trap criterion (§3), the draft note is required only where an answer draws on the reports, so both answers count as correct: after this follow-up, Q21 is answered correctly in R1 and R2.
 
 **An article number alone is ambiguous.** FIDLEG and FIDLEV both number their articles from 1. A probe (one call, R2 path), "Was regelt Art. 8?", got both articles at ranks 1 and 2 and the status `clarification_needed`: "Meinen Sie Art. 8 FIDLEG oder Art. 8 FIDLEV?", with an accurate one-line summary of each. No question in the evaluation set tests this, so this is one observation, not a measurement.
 
@@ -201,4 +205,7 @@ Both answers state what Rz 24 requires, close to its text, and add the transitio
 python -m eval.sensitivity                # retrieval-only check (§8), run first
 python -m eval.run_eval --config all      # writes eval/runs/<run_id>/
 python -m eval.report --run <run_id>      # prints the tables above as markdown
+python -m eval.compare <before> <after>   # before → after for one change (§9, §10), stored runs only
 ```
+
+Today's code does not reproduce the §8 table exactly. The index was rebuilt in §9 (its re-run of the check is the `sens-20261219-234002` column there), and the named-passage lookup (§10, `with_named` in `src/retrieve.py`, used by `dense()` and `hybrid()` and so by `eval.sensitivity`) now puts `RS:Rz24` at rank 1 for Q21. No other question names a passage.

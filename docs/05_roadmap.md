@@ -112,7 +112,7 @@ Owner decisions 2026-12-19: generation on the paid Gemini tier; judge `nvidia/ne
   - **Reading answer correctness (for M5/M6):** Ragas' factual F1 counts true statements that are not in the reference answer as false positives. Q01 (correct): 2 reference facts matched, 5 extra true statements from the consultation report → 2 / (2 + ½·5) = 0.44. The metric scores "matches the reference and adds nothing", not "is correct"; that is why it sits well below faithfulness. Check it against the owner's "correct?" column in the M5 spot-check.
 - [x] Push `feat/m4-eval`, PR #7 (owner merges).
 
-## 🔄 Follow-up: margin numbers searchable — `fix/rz-searchable` (owner decision 2026-12-19)
+## ✅ Follow-up: margin numbers searchable — `fix/rz-searchable`, [PR #8](https://github.com/shadyels/fidleg-rag/pull/8) (owner decision 2026-12-19)
 **When:** right after PR #7 (M4) is merged, so the M4 numbers are fixed in git before the fix; it can run during the M5 spot-check (M5 stays on M4's R2 run). **Must be done before the M6 deploy**: the demo ships `data/index/`, and users ask by Rz number.
 - [x] `src/index.py`: embed and BM25-index `Rz N · heading + text` for RS chunks (locator in the *search* text only). `Chunk.text` stays unchanged, so generation prompts and R0 (≈ $5.80) are not affected.
 - [x] Test: every RS margin-number chunk in the *committed* BM25 index contains "rz" and its own number (fails if the index isn't rebuilt).
@@ -123,7 +123,7 @@ Owner decisions 2026-12-19: generation on the paid Gemini tier; judge `nvidia/ne
 - [x] Before/after per changed question (Q21 at least) for results.md: §9, from `python -m eval.compare`.
   - **Result:** R1 Q21 `not_covered` → answered (`RS:Rz24` at rank 6), status 31/32 → 32/32. R2 Q21 still `not_covered`: BM25 ranks `RS:Rz24` 36th, outside the 30 candidates RRF fuses. Other score changes are within re-generation noise (§9). The app uses R2, so the gap stays until follow-up 2.
 
-## 🔄 Follow-up 2: look up passages named by number — `fix/rz-lookup` (owner decision 2026-12-20)
+## ✅ Follow-up 2: look up passages named by number — `fix/rz-lookup`, [PR #9](https://github.com/shadyels/fidleg-rag/pull/9) (owner decision 2026-12-20)
 **Why:** searchable text fixed Q21 for dense retrieval (R1: `RS:Rz24` at rank 6, answered) but not for hybrid (R2: still `not_covered`). BM25 ranks `RS:Rz24` only 36th for Q21: "rz" is in 106 chunks, "24" in 21, and "Rundschreibens", "2025", "2" match other chunks better. Hybrid fuses only the top 30 per retriever, and dense rank 6 alone doesn't reach the fused top 12. The app uses the hybrid path, so the demo would still miss "Was regelt Rz 24?". Ranking can't be trusted with an exact reference; a named passage is looked up instead.
 
 Owner decisions (2026-12-20):
@@ -142,14 +142,16 @@ Owner decisions (2026-12-20):
   - Runs `20261220-101824` (R1) and `20261220-102600` (R2): one new generation each (Q21), every other row a cache hit; about 7 and 3.5 min.
 - [x] Before/after for Q21 in results.md: §10.
   - **Result:** R2 Q21 `not_covered` → answered (`RS:Rz24` at rank 1), status 31/32 → 32/32, source_recall 0.50 → 1.00; R1 stays answered (rank 6 → 1). Both answers match the text of Rz 24. **Open for the owner (M5, manual version-trap check):** neither answer mentions that the consultation report's "Rz 24 … wird gestrichen" refers to the draft, although `ANH:3.7.3` is among the sources (R1 rank 5, R2 rank 4). Q21's expected answer has that note; BR-03 asks for it where the reports use draft numbering.
+  - **Owner decision (M5, 2026-12-20):** Q21 counts as correct if it states what the final Rz 24 says; the draft note is required only where the answer draws on the reports. Both answers cite only `RS:Rz24` and `RS:Rz31` (as R0 did in M4), so they count as correct. M4 version traps: R0 2/2, R1 1/2, R2 1/2 (results.md §3).
 
-## ⏳ M5/M6 prep: write-up — `feat/m6-writeup`
-- [ ] Tell the evaluation story in `eval/results.md` §6 and the README "How it was built": the evaluation caught a retrieval gap (Finding 1), here is the cause, here is the before and after. A found and documented weakness, with M4's numbers kept as the headline and the fix shown separately. Also the judge-context bug: found by reading the judge's verdicts, fixed before any number was reported.
-- [ ] `eval/results.md` §1–4 and README data placeholders filled from the run only
-- [ ] `config/prices.yaml` from the official page (or left null)
-- [ ] `git grep -i "AIza"` empty; DoD checklist in CLAUDE.md checked
+## 🔄 M5/M6 prep: write-up — `feat/m6-writeup`
+- [x] Tell the evaluation story in `eval/results.md` §6 and the README "How it was built": the evaluation caught a retrieval gap (Finding 1), here is the cause, here is the before and after. A found and documented weakness, with M4's numbers kept as the headline and the fix shown separately. Also the judge-context bug: found by reading the judge's verdicts, fixed before any number was reported.
+- [x] `eval/results.md` §1–4 and README data placeholders filled from the run only (`eval.report --run 20261219-201734`, pasted unchanged; the manual version-trap row, §5 and §7 stay for the owner)
+- [x] `config/prices.yaml` from the official page (aistudio.google.com/docs/pricing, read 2026-12-20): `gemini-helium` Standard $1.50/M input, $7.50/M output incl. thinking; embeddings left out (price not verified), so the §3 cost is generation only.
+  - Per 1,000 questions: R0 $181.17, R1 $10.31, R2 $11.31. All 96 rows of the run: $6.49 (R0 $5.80); the $6.45 above counted R2's 29 new calls only. Google's bill: $6.71.
+- [ ] `git grep -i "AIza"` empty (only the check command itself matches); DoD checklist in CLAUDE.md checked (open: deployment, §5/§7)
 - [ ] 🛑 Deployment (public repo + Streamlit Cloud) decided by the owner
-- [ ] README "How it was built" + corrected Stack line: drafted 2026-12-19, left uncommitted in the working tree until the owner approves it; then resolve its `<!-- M6: … -->` notes (judge outcome, R0 vs. R2 accuracy, demo key tier)
+- [x] README "How it was built" + corrected Stack line (committed in `7734005`): its `<!-- M6: … -->` notes resolved (judge outcome, R0 vs. R2 accuracy, cost); the demo key tier note waits for the deployment decision
 
 Notes for the deployment decision (2026-12-19):
 - The demo needs only the committed `data/index/` and `GOOGLE_API_KEY` as a Streamlit secret. `data/cache/` and `eval/runs/` are git-ignored and not deployed.

@@ -26,7 +26,7 @@ from src.retrieve import dense, hybrid
 
 
 RETRIEVERS = {"R1": dense, "R2": hybrid}
-PRICE_IN_USD_PER_M = 1.50  # GEN_MODEL Standard input price, owner's estimate 2026-12-19; prices.yaml stays null until M6
+PRICE_IN_USD_PER_M = 1.50  # GEN_MODEL Standard input price, for the R0 check before the run; the §3 cost (generation only) uses config/prices.yaml
 PACKAGES = ["google-genai", "ragas", "openai", "instructor", "rank-bm25"]
 RAGAS_METRICS = ["Faithfulness", "AnswerCorrectness(weights=[1.0, 0.0])", "ContextRecall"]
 TITLES = {s["doc_id"]: s["title"] for s in load_sources()}
