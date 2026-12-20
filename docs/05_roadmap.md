@@ -138,8 +138,10 @@ Owner decisions (2026-12-20):
 - No prompt change: the probe showed the intended behaviour. One probe is not a measurement; an evaluation question for it would be the owner's to add.
 
 - [x] `src/retrieve.py`: `named_refs` + `with_named`, applied in `dense()` and `hybrid()` (R1 and R2 still differ only in the retrieval function); tests incl. "die Art seiner Anlageberatung" (Q05) → no lookup. In the evaluation set only Q21 names a passage (checked offline): every other row stays identical.
-- [ ] `python -m eval.run_eval --config R1` and `--config R2` (judge Super-VL, as in follow-up 1): only Q21 changes.
-- [ ] Before/after for Q21 in results.md.
+- [x] `python -m eval.run_eval --config R1` and `--config R2` (judge Super-VL, as in follow-up 1): only Q21 changes.
+  - Runs `20261220-101824` (R1) and `20261220-102600` (R2): one new generation each (Q21), every other row a cache hit; about 7 and 3.5 min.
+- [x] Before/after for Q21 in results.md: §10.
+  - **Result:** R2 Q21 `not_covered` → answered (`RS:Rz24` at rank 1), status 31/32 → 32/32, source_recall 0.50 → 1.00; R1 stays answered (rank 6 → 1). Both answers match the text of Rz 24. **Open for the owner (M5, manual version-trap check):** neither answer mentions that the consultation report's "Rz 24 … wird gestrichen" refers to the draft, although `ANH:3.7.3` is among the sources (R1 rank 5, R2 rank 4). Q21's expected answer has that note; BR-03 asks for it where the reports use draft numbering.
 
 ## ⏳ M5/M6 prep: write-up — `feat/m6-writeup`
 - [ ] Tell the evaluation story in `eval/results.md` §6 and the README "How it was built": the evaluation caught a retrieval gap (Finding 1), here is the cause, here is the before and after. A found and documented weakness, with M4's numbers kept as the headline and the fix shown separately. Also the judge-context bug: found by reading the judge's verdicts, fixed before any number was reported.

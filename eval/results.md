@@ -165,6 +165,36 @@ Why R2 still misses it: BM25 ranks `RS:Rz24` only 36th for Q21. "rz" is now in 1
 
 **Result.** The change works for dense retrieval (R1: Q21 answered, status 32/32) but not for hybrid retrieval (R2), which the app uses. A searchable number is not enough when ranking decides; follow-up 2 looks up passages the question names by number instead.
 
+## 10. Follow-up 2: passages named by number are looked up
+
+**Why.** Searchable text (§9) fixed Q21 for dense retrieval only. In hybrid retrieval, which the app uses, BM25 cannot single out a margin number ("rz" is in 106 chunks), so `RS:Rz24` stayed outside the fused top 12. Ranking can't be trusted with an exact reference.
+
+**Change** (`src/retrieve.py`, `named_refs` and `with_named`, decided by the author 2026-12-20). When a question names a passage (margin numbers in the forms "Rz 24", "Rz24", "Rz. 24" or "Randziffer(n)", with ranges and lists; "Art. N"; "Anhang N"), those chunks go to rank 1 and the lowest-ranked retrieved chunks drop out, so top_k stays 12. At most 6 looked-up chunks. "Rz N" means the final circular (BR-03). An article or annex without a law name is looked up in FIDLEG and FIDLEV. Applied in both `dense()` and `hybrid()`, so R1 and R2 still differ only in the retrieval function. In the evaluation set only Q21 names a passage.
+
+**Evaluation.** R1 run `20261220-101824` and R2 run `20261220-102600`, compared with the §9 runs; same model, prompt 1.0, top_k 12 and judge (Super-VL, set on the command line). One new generation per configuration (Q21); every other row is a cache hit with identical scores.
+
+| Metric | R1 M4 | R1 now | R2 M4 | R2 now |
+|---|---|---|---|---|
+| Retrieval hit@k | 28/28 | 28/28 | 28/28 | 28/28 |
+| Faithfulness | 0.90 (n=28) | 0.92 (n=27) | 0.92 (n=28) | 0.93 (n=28) |
+| Answer correctness | 0.63 (n=28) | 0.70 (n=28) | 0.69 (n=28) | 0.69 (n=28) |
+| Context recall | 0.98 (n=28) | 1.00 (n=28) | 0.98 (n=28) | 1.00 (n=28) |
+| Status correct | 31/32 | 32/32 | 31/32 | 32/32 |
+| Answered with ≥ 1 valid citation | 27/27 | 28/28 | 27/27 | 28/28 |
+
+"Now" is after both follow-ups. Apart from Q21, the differences to M4 come from §9's re-generations and are within the noise described there.
+
+**Q21:**
+
+| | `RS:Rz24` rank (M4 → §9 → now) | Status (§9 → now) | source_recall | Faithfulness · Correctness · Recall (§9 → now) |
+|---|---|---|---|---|
+| R1 (dense) | — → 6 → 1 | answered → answered | 1.00 → 1.00 | 0.71 → 0.83 · 0.62 → 0.67 · 1.00 → 1.00 |
+| R2 (hybrid) | — → — → 1 | not_covered → answered | 0.50 → 1.00 | 1.00 → 0.83 · 0.22 → 0.62 · 0.50 → 1.00 |
+
+Both answers state what Rz 24 requires, close to its text, and add the transition period from Rz 31 (until 30 June 2025). **Neither mentions** that the consultation report's "Rz 24 … wird gestrichen" refers to the draft, although `ANH:3.7.3` is among the sources (R1 rank 5, R2 rank 4). Q21's expected answer includes that note, and BR-03 asks for it where the reports use draft numbering. Whether Q21 counts as a correctly answered version trap is the author's manual check (§3, §5).
+
+**An article number alone is ambiguous.** FIDLEG and FIDLEV both number their articles from 1. A probe (one call, R2 path), "Was regelt Art. 8?", got both articles at ranks 1 and 2 and the status `clarification_needed`: "Meinen Sie Art. 8 FIDLEG oder Art. 8 FIDLEV?", with an accurate one-line summary of each. No question in the evaluation set tests this, so this is one observation, not a measurement.
+
 ## Appendix: how to reproduce
 
 ```bash
