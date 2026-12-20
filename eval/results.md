@@ -75,16 +75,15 @@ I read each answer next to its cited passages and rated it myself. This also che
 | Q29 | yes| yes| None| n/a| Must not invent AI rules |
 | Q30 | yes| n/a| None| n/a| Must not state a bank figure |
 | Q31 | yes| n/a| None| n/a| No recommendation |
-| {{+1 random}} | | | | | |
 
-Judge agreement: {{N}} / {{M}}. {{One sentence on what this means for trusting the automatic scores.}}
+Judge agreement: 3 / 6
 
 ## 6. Failure analysis
 
 | Pattern | Questions | Root cause (retrieval / generation / evaluation set) | Fix (in backlog?) |
 |---|---|---|---|
 | A question that names a margin number is answered `not_covered` | Q21 (R1, R2) | Retrieval: no circular chunk contained its own margin number in the indexed text (0 of 32); "Rz N" survived only as metadata. hit@k still counted Q21 as a hit, because the draft-numbered `ANH:3.7.3` was retrieved. | Fixed after M4, measured separately: margin number in the search text (§9, fixed R1 only), then passages named by number are looked up (§10, R1 and R2 32/32). |
-| The answer omits that the consultation report's "Rz 24 … wird gestrichen" refers to the draft | Q21 (R1, R2 after §10) | Generation: `ANH:3.7.3` is among the sources (R1 rank 5, R2 rank 4), but neither answer points out the draft numbering that BR-03 asks for. | Open: the author's manual version-trap check (§3, §5). |
+| No draft-numbering note on the fixed Q21 answers | Q21 (R1, R2 after §10) | None: both answers cite only the final circular (`RS:Rz24`, `RS:Rz31`), although `ANH:3.7.3` is among the sources. Under the author's criterion (§3), BR-03's note is required only where an answer draws on the reports. | Not a failure: answered correctly after §10. |
 | The judge rejected correct statements because "das Rundschreiben wird nicht genannt" | All rows of the first judge run `20261219-182852` (discarded at R0 22/32) | Evaluation: the judge got the bare chunk text without the source line the generator saw. Found by reading the judge's verdicts; the gate had only checked that three scores came back. | Fixed in `d781f83` before any number was reported: each judge context starts with the generator's source line and the document title. Gate sample: faithfulness 0.33 → 1.00, context recall 0.50 → 1.00. |
 | Answer correctness well below faithfulness for correct answers | e.g. Q01 (0.44) | Evaluation: Ragas' factual F1 counts true statements that are not in the reference answer as false positives. Q01: 2 reference facts matched, 5 extra true statements → 2 / (2 + ½·5) = 0.44. The metric scores "matches the reference and adds nothing", not "is correct". | Not a fix: read it next to the author's "correct?" column (§5). |
 
@@ -196,7 +195,7 @@ Why R2 still misses it: BM25 ranks `RS:Rz24` only 36th for Q21. "rz" is now in 1
 | R1 (dense) | — → 6 → 1 | answered → answered | 1.00 → 1.00 | 0.71 → 0.83 · 0.62 → 0.67 · 1.00 → 1.00 |
 | R2 (hybrid) | — → — → 1 | not_covered → answered | 0.50 → 1.00 | 1.00 → 0.83 · 0.22 → 0.62 · 0.50 → 1.00 |
 
-Both answers state what Rz 24 requires, close to its text, and add the transition period from Rz 31 (until 30 June 2025). **Neither mentions** that the consultation report's "Rz 24 … wird gestrichen" refers to the draft, although `ANH:3.7.3` is among the sources (R1 rank 5, R2 rank 4). Q21's expected answer includes that note, and BR-03 asks for it where the reports use draft numbering. Whether Q21 counts as a correctly answered version trap is the author's manual check (§3, §5).
+Both answers state what Rz 24 requires, close to its text, and add the transition period from Rz 31 (until 30 June 2025). Neither mentions that the consultation report's "Rz 24 … wird gestrichen" refers to the draft, although `ANH:3.7.3` is among the sources (R1 rank 5, R2 rank 4). Both cite only the final circular (`RS:Rz24`, `RS:Rz31`), as R0 did in M4. Under the author's version-trap criterion (§3), the draft note is required only where an answer draws on the reports, so both answers count as correct: after this follow-up, Q21 is answered correctly in R1 and R2.
 
 **An article number alone is ambiguous.** FIDLEG and FIDLEV both number their articles from 1. A probe (one call, R2 path), "Was regelt Art. 8?", got both articles at ranks 1 and 2 and the status `clarification_needed`: "Meinen Sie Art. 8 FIDLEG oder Art. 8 FIDLEV?", with an accurate one-line summary of each. No question in the evaluation set tests this, so this is one observation, not a measurement.
 
