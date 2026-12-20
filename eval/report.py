@@ -9,6 +9,8 @@ import json
 import sys
 from statistics import mean, median
 
+import yaml
+
 from eval.run_eval import load_questions
 from src.config import ROOT
 from src.generate import cited_ids
@@ -60,8 +62,17 @@ def section1(meta: dict, n_reviewed: int, n_questions: int) -> str:
     return "| Item | Value |\n|---|---|\n" + "\n".join(f"| {k} | {val} |" for k, val in rows)
 
 
-def headline(rows: list[dict]) -> dict[str, str]:
-    """One configuration's §3 column."""
+def cost_per_1000(rows: list[dict], prices: dict | None) -> str:
+    """Mean generation cost per question × 1000. Thinking tokens are billed at the output price."""
+    if not prices:
+        return "n/a"
+    per_q = [(r["gen"]["input_tokens"] * prices["input"]
+              + (r["gen"]["output_tokens"] + r["gen"]["thoughts_tokens"]) * prices["output"]) / 1e6 for r in rows]
+    return f"${mean(per_q) * 1000:.2f}"
+
+
+def headline(rows: list[dict], prices: dict | None = None) -> dict[str, str]:
+    """One configuration's §3 column. prices = {input, output} USD per million tokens for the run's model."""
     answerable = [r for r in rows if r["expected_behavior"] == "answer"]
     answered = [r for r in rows if r["gen"]["status"] == "answered"]
     q28 = [r for r in rows if r["id"] == "Q28"]
@@ -77,7 +88,7 @@ def headline(rows: list[dict]) -> dict[str, str]:
         "cite": count(answered, "citation_valid"),
         "tokens": f"{median(r['gen']['input_tokens'] for r in rows):.0f}",
         "latency": f"{median(r['gen']['latency_s'] for r in rows):.1f}",
-        "cost": "n/a (config/prices.yaml not filled)",
+        "cost": cost_per_1000(rows, prices),
     }
 
 
@@ -92,11 +103,11 @@ SECTION3 = [("hit", "Retrieval hit@k", "28 answerable", "≥ 85 %"),
             ("cite", "Answered with ≥ 1 valid citation", "answered", "100 %"),
             ("tokens", "Input tokens per question (median)", "all", "—"),
             ("latency", "Latency per question (median, s)", "all", "≤ 10 s"),
-            ("cost", "Would-be cost per 1,000 questions at paid-tier prices", "all", "—")]
+            ("cost", "Would-be cost per 1,000 questions at paid-tier prices (generation only)", "all", "—")]
 
 
-def section3(runs: dict[str, list[dict]]) -> str:
-    cols = {c: headline(runs[c]) if c in runs else {} for c in CONFIGS}
+def section3(runs: dict[str, list[dict]], prices: dict | None = None) -> str:
+    cols = {c: headline(runs[c], prices) if c in runs else {} for c in CONFIGS}
     lines = ["| Metric | Questions | R0 | R1 | R2 | Target |", "|---|---|---|---|---|---|"]
     for key, label, questions, target in SECTION3:
         lines.append(f"| {label} | {questions} | " + " | ".join(cols[c].get(key, "—") for c in CONFIGS)
@@ -141,7 +152,8 @@ def main() -> int:
     if meta["r0_decision"]:
         d = meta["r0_decision"]
         print(f"\nR0 note: full corpus = {d['tokens']} tokens (longest question), limit {d['limit']} → {d['mode']}.")
-    print("\n## 3. Headline results\n\n" + section3(runs))
+    prices = yaml.safe_load((ROOT / "config" / "prices.yaml").read_text(encoding="utf-8"))
+    print("\n## 3. Headline results\n\n" + section3(runs, (prices["usd_per_million_tokens"] or {}).get(meta["gen_model"])))
     if "R2" in runs:
         print("\n## 4. Results by category (R2)\n\n" + section4(runs["R2"]))
         write_spotcheck(runs["R2"], {q["id"]: q["expected_answer_de"] for q in questions}, run_dir / "spotcheck_R2.csv")

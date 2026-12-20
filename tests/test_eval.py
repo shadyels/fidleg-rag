@@ -1,7 +1,7 @@
 """Offline checks for the M4 evaluation logic: no API calls, no judge."""
 from eval.compare import compare
 from eval.metrics import choose_judge, citation_valid, status_correct
-from eval.report import section3, section4
+from eval.report import cost_per_1000, section3, section4
 from eval.run_eval import judge_contexts, r0_decision
 from src.config import Settings
 from src.ingest.chunk import Chunk
@@ -61,6 +61,15 @@ def test_report_cells_from_a_toy_run():
     s4 = section4(rows)
     assert "| fact_circular | 2 | 1/2 | 0.90 (n=1) | n/a | 1/2 |" in s4
     assert "| not_covered / advice / ambiguous | 1 | n/a | n/a | n/a | 1/1 |" in s4
+
+
+def test_cost_per_1000_bills_thinking_at_output_price():
+    rows = [_row("Q01", "fact_circular", "answer", True, True, 0.9, tokens=1_000_000),
+            _row("Q02", "fact_circular", "answer", True, True, 0.9, tokens=0)]
+    rows[0]["gen"] |= {"output_tokens": 0, "thoughts_tokens": 0}          # $1.50
+    rows[1]["gen"] |= {"output_tokens": 100_000, "thoughts_tokens": 100_000}  # 200k × $7.50/M = $1.50
+    assert cost_per_1000(rows, {"input": 1.5, "output": 7.5}) == "$1500.00"  # mean $1.50 × 1000
+    assert cost_per_1000(rows, None) == "n/a"                               # model not in prices.yaml
 
 
 def _settings(fallback: str) -> Settings:

@@ -1,7 +1,7 @@
 # Parameters (no secrets). Changing any of these requires a new evaluation run.
-# These are STARTING VALUES chosen by judgement, not tuned. Only rrf_k=60 comes from the
-# literature (Cormack, Clarke & Buettcher, SIGIR 2009). top_k and output_dimensionality are
-# checked by eval/sensitivity.py (build spec §9a) and then frozen before R0/R1/R2.
+# Values chosen by judgement, not tuned, except: top_k and output_dimensionality were chosen in
+# the M3b sensitivity check (eval/sensitivity.py, build spec §9a) and are frozen for R0/R1/R2;
+# rrf_k=60 comes from the literature (Cormack, Clarke & Buettcher, SIGIR 2009).
 chunking:
   max_tokens: 400
   overlap_tokens: 50

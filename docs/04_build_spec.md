@@ -2,6 +2,19 @@
 
 Technical specification for item 7 (the working app). The functional "what" and "why" are in [01_fachkonzept.md](01_fachkonzept.md); this document is the "how". Requirement IDs (FR, BR, NFR) refer to the functional concept.
 
+## As built (differences from this spec)
+
+The spec below is unchanged. What was built differs in these points; details, dates and owner decisions are in [05_roadmap.md](05_roadmap.md).
+
+- **`top_k = 12`**, not 8 (§6): chosen in the M3b sensitivity check (§9a) and frozen; `output_dimensionality` stays 768.
+- **Rate limit** (§8): 13 s between calls and 3 attempts, not 4 s and 6, for the Gemini free tier of `gemini-helium` (5 RPM).
+- **Circular (RS) search text** (§5): RS chunks are embedded and BM25-indexed as `Rz N · heading` + text, so a margin number can be found. The locator is in the search text only; `Chunk.text` and the generation prompt are unchanged.
+- **Named-passage lookup** (§6): a question that names `Rz N`, `Art. N` or `Anhang N` gets those passages at rank 1 (at most 6; top-k stays 12). Applied in both `dense()` and `hybrid()`, so R1 and R2 still differ only in the retrieval function.
+- **Paid tier for the evaluation** (§1): generation for R0/R1/R2 ran on the paid Gemini tier (Google balance: $6.71 spent).
+- **Judge** (§9): NVIDIA Nemotron through NVIDIA's OpenAI-compatible API, with Ragas 0.4.4, instead of Gemini or the custom-judge fallback. `JUDGE_MODEL` is `nvidia/nemotron-3-ultra-550b-a55b`; the reported runs were graded by `JUDGE_FALLBACK_MODEL` `nvidia/nemotron-3.5-super-vl-120b-a12b` (recorded in `run_meta.json`).
+- **Files not in the layout (§2):** `src/check_models.py` (step 0 model check), `eval/compare.py` (before/after per question), `eval/judge_probe.py` (judge selection probe), `eval/README.md`, `.streamlit/config.toml`, `pytest.ini`.
+- **Tests not in the table (§11):** `test_app.py`, `test_chunk.py`, `test_eval.py`, `test_index.py`, `test_llm.py`, `test_sensitivity.py`.
+
 ## 1. Decisions
 
 | Topic | Decision | Reason |

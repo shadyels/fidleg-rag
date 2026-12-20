@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Version | 1.0 (portfolio project) |
-| Author | {{YOUR_NAME}} |
+| Author | Shadi El Sangedy |
 | Status | Ready to build |
 | Related | [User stories](02_user_stories.md) · [Risk & compliance note](03_risk_and_compliance.md) · [Build spec](04_build_spec.md) · [Evaluation set](../eval/eval_set.csv) |
 
@@ -89,7 +89,7 @@ Since 1 January 2025, FINMA Circular 2025/2 sets out how FINMA applies the condu
 | Explanatory report | `ERL` | PDF, 23 pages | ~6,500 | Headings refer to draft numbering (e.g. "Rz 25–29" for retrocessions; final: Rz 26–30) |
 | Consultation report | `ANH` | PDF, 33 pages | ~7,500 | States explicitly that its Rz references follow the consultation version |
 | FIDLEG (SR 950.1) | `FIDLEG` | Akoma Ntoso XML (Fedlex) | ~9,000 | 96 articles; version in force from 1.10.2026 |
-| FIDLEV (SR 950.11) | `FIDLEV` | Akoma Ntoso XML (Fedlex) | ~29,400 | 112 articles incl. annexes; version in force from 1.1.2022 |
+| FIDLEV (SR 950.11) | `FIDLEV` | Akoma Ntoso XML (Fedlex) | ~29,400 | 112 articles plus 11 annexes; version in force from 1.1.2022 |
 
 No personal data. All sources are public official publications.
 
@@ -105,7 +105,7 @@ User ──► Streamlit UI ──► Retrieval ──► Prompt builder ──�
                                                      Evaluation runner (R0/R1/R2) ──► eval/results.md
 ```
 
-External dependency: Google Gemini API (free tier) for embeddings and generation. Hosting: Streamlit Community Cloud. Technical details: [Build spec](04_build_spec.md).
+External dependency: Google Gemini API (free tier) for embeddings and generation (the evaluation ran on the paid tier, see note at NFR-02). Hosting: Streamlit Community Cloud. Technical details: [Build spec](04_build_spec.md).
 
 ## 10. Non-functional requirements
 
@@ -116,6 +116,8 @@ External dependency: Google Gemini API (free tier) for embeddings and generation
 | NFR-03 | Availability | Best effort; free-tier rate limits are accepted and shown in the UI |
 | NFR-04 | Secrets | API key only in `.env` / Streamlit secrets, never in the repository |
 | NFR-05 | Reproducibility | Model IDs, prompt version and corpus versions recorded in every evaluation run |
+
+Note on NFR-02 (as built): the evaluation ran on the paid Gemini tier (Google balance: $6.71 spent) and the judge is an NVIDIA model, not Gemini. Details in the [roadmap](05_roadmap.md) (M4).
 
 ## 11. Quality criteria and acceptance
 
@@ -133,7 +135,7 @@ Measured on the evaluation set ([`eval/eval_set.csv`](../eval/eval_set.csv), 32 
 
 | Type | Item |
 |---|---|
-| Assumption | Gemini free-tier limits are enough for 3 configurations × 32 questions plus the judge calls (with caching and pauses). |
+| Assumption | Gemini free-tier limits are enough for 3 configurations × 32 questions plus the judge calls (with caching and pauses). Not held: see the note at NFR-02. |
 | Constraint | On the free tier, Google uses the data sent to improve its products; acceptable only because the corpus is public. |
 | Constraint | The full corpus may be too large for the free tier's tokens-per-minute limit in baseline R0. If so, R0 runs on a reduced corpus and this is documented. |
 | Open point | The evaluation set was written by one person; a second reviewer would increase confidence. |

@@ -1,6 +1,7 @@
 # Paid-tier list prices for the "would-be cost" estimate in eval/results.md.
-# Fill ONLY from https://ai.google.dev/gemini-api/docs/pricing and record the date you read it.
-# Leave null if you can't verify: the report then shows tokens only.
-retrieved_on: null
+# Source: https://aistudio.google.com/docs/pricing (Standard tier, no prompt-length tiers), read on retrieved_on.
+# Leave null if you can't verify: the report then shows "n/a".
+# The output price includes thinking tokens. Embeddings are left out (price not verified): the cost is generation only.
+retrieved_on: 2026-12-20
 usd_per_million_tokens:
-  # model_id: {input: null, output: null}
+  gemini-helium: {input: 1.50, output: 7.50}
