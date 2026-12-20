@@ -114,11 +114,14 @@ Owner decisions 2026-12-19: generation on the paid Gemini tier; judge `nvidia/ne
 
 ## 🔄 Follow-up: margin numbers searchable — `fix/rz-searchable` (owner decision 2026-12-19)
 **When:** right after PR #7 (M4) is merged, so the M4 numbers are fixed in git before the fix; it can run during the M5 spot-check (M5 stays on M4's R2 run). **Must be done before the M6 deploy**: the demo ships `data/index/`, and users ask by Rz number.
-- [ ] `src/index.py`: embed and BM25-index `Rz N · heading + text` for RS chunks (locator in the *search* text only). `Chunk.text` stays unchanged, so generation prompts and R0 (≈ $5.80) are not affected.
-- [ ] Test: every RS chunk's indexed text contains its own "Rz N".
-- [ ] `python -m src.ingest` (only the 32 RS chunks need new embeddings), then `python -m eval.sensitivity` (parameters stay frozen; record the effect on hit@k and source_recall).
-- [ ] `python -m eval.run_eval --config R1` and `--config R2`: only questions whose sources change make new Gemini calls (at most ≈ $0.66); judge only on changed rows.
-- [ ] Before/after per changed question (Q21 at least) for results.md.
+- [x] `src/index.py`: embed and BM25-index `Rz N · heading + text` for RS chunks (locator in the *search* text only). `Chunk.text` stays unchanged, so generation prompts and R0 (≈ $5.80) are not affected.
+- [x] Test: every RS margin-number chunk in the *committed* BM25 index contains "rz" and its own number (fails if the index isn't rebuilt).
+- [x] `python -m src.ingest` (only the 32 RS chunks need new embeddings), then `python -m eval.sensitivity` (parameters stay frozen; record the effect on hit@k and source_recall).
+  - Ingest: 31 new embeddings (the cover is unchanged), 473 chunks, `chunks.parquet` byte-identical. Sensitivity `sens-20261219-234002`: hit@k unchanged everywhere, no combination passes the rule; source_recall at 768/k=12: dense 0.929 → 0.946, hybrid 0.886 → 0.886.
+- [x] `python -m eval.run_eval --config R1` and `--config R2`: only questions whose sources change make new Gemini calls (at most ≈ $0.66); judge only on changed rows.
+  - Runs `20261219-234027` (R1) and `20261220-053918` (R2), judge Super-VL set on the command line (owner, 2026-12-20). New generations: 24 (R1) and 22 (R2), not a handful: every margin-number embedding moved, so circular chunks were reordered for many questions; the sources themselves changed for only 9 and 6. About 6 h (R1) and 4.5 h (R2).
+- [x] Before/after per changed question (Q21 at least) for results.md: §9, from `python -m eval.compare`.
+  - **Result:** R1 Q21 `not_covered` → answered (`RS:Rz24` at rank 6), status 31/32 → 32/32. R2 Q21 still `not_covered`: BM25 ranks `RS:Rz24` 36th, outside the 30 candidates RRF fuses. Other score changes are within re-generation noise (§9). The app uses R2, so the gap stays until follow-up 2.
 
 ## ⏳ M5/M6 prep: write-up — `feat/m6-writeup`
 - [ ] Tell the evaluation story in `eval/results.md` §6 and the README "How it was built": the evaluation caught a retrieval gap (Finding 1), here is the cause, here is the before and after. A found and documented weakness, with M4's numbers kept as the headline and the fix shown separately. Also the judge-context bug: found by reading the judge's verdicts, fixed before any number was reported.
