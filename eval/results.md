@@ -118,6 +118,53 @@ Run `sens-20261219-151405` (`eval/runs/`, git-ignored), commit `7059c66`. "Newly
 
 **Limitation:** the parameters were chosen and then evaluated on the same 28 questions, so the headline numbers in §3 are slightly optimistic. A held-out question set is in the backlog.
 
+## 9. Follow-up: margin numbers searchable (after M4)
+
+The M4 numbers in §1–4 stay the headline. This section measures one change made afterwards, on its own.
+
+**Cause.** The M4 measurement audit found that no circular chunk contained its own margin number in the indexed text (0 of 32): the parser keeps "Rz N" only as metadata (`locator`). Q21 ("Was regelt Rz 24 des Rundschreibens 2025/2?") never retrieved `RS:Rz24` and was answered `not_covered` in R1 and R2, the only status failure there. hit@k still counted Q21 as a hit, because the draft-numbered `ANH:3.7.3` was retrieved.
+
+**Change.** Margin-number chunks of the circular are embedded and BM25-indexed as `Rz N · heading` + text (`src/index.py`, `search_text`). The chunk text that the model and the judge see is unchanged, and all other chunks are indexed byte-identically. Rebuild: 31 new embeddings, 473 chunks (`data/index/` built at commit `ac5adf8`). Parameters unchanged (frozen, §8).
+
+**Retrieval only** (sensitivity check `sens-20261219-234002` vs. `sens-20261219-151405`): hit@k is unchanged in every combination, and no combination passes the decision rule, so the defaults stay. source_recall@k where it changed:
+
+| Retriever | Embedding size | top_k | Before | After |
+|---|---|---|---|---|
+| dense | 768 | 8 | 0.875 | 0.904 |
+| dense | 768 | 12 *(chosen)* | 0.929 | 0.946 |
+| hybrid | 768 | 8 | 0.823 | 0.811 |
+| hybrid | 768 | 12 *(chosen)* | 0.886 | 0.886 |
+| dense | 3072 | 8 | 0.859 | 0.877 |
+| dense | 3072 | 12 | 0.929 | 0.946 |
+| hybrid | 3072 | 8 | 0.823 | 0.820 |
+| hybrid | 3072 | 12 | 0.868 | 0.904 |
+
+**Evaluation.** R1 run `20261219-234027` and R2 run `20261220-053918`, each compared with the M4 run `20261219-201734` (`python -m eval.compare`). Same generation model, prompt 1.0 and top_k 12. Same judge, nvidia/nemotron-3.5-super-vl-120b-a12b: set on the command line for these two runs only; in M4 it was the fallback after the primary judge did not answer. R0 was not re-run (it uses no retrieval).
+
+| Metric | R1 before | R1 after | R2 before | R2 after |
+|---|---|---|---|---|
+| Retrieval hit@k | 28/28 | 28/28 | 28/28 | 28/28 |
+| Faithfulness | 0.90 (n=28) | 0.92 (n=27) | 0.92 (n=28) | 0.93 (n=28) |
+| Answer correctness | 0.63 (n=28) | 0.69 (n=28) | 0.69 (n=28) | 0.67 (n=28) |
+| Context recall | 0.98 (n=28) | 1.00 (n=28) | 0.98 (n=28) | 0.98 (n=28) |
+| Status correct | 31/32 | 32/32 | 31/32 | 31/32 |
+| Answered with ≥ 1 valid citation | 27/27 | 28/28 | 27/27 | 27/27 |
+
+R1 after, faithfulness n=27: one judge error on Q05.
+
+**Q21, the question the change was made for:**
+
+| | `RS:Rz24` retrieved | Status | source_recall | Faithfulness · Correctness · Recall |
+|---|---|---|---|---|
+| R1 (dense) | no → rank 6 | not_covered → answered | 0.50 → 1.00 | 0.67 → 0.71 · 0.00 → 0.62 · 0.50 → 1.00 |
+| R2 (hybrid) | no → no | not_covered → not_covered | 0.50 → 0.50 | 0.80 → 1.00 · 0.33 → 0.22 · 0.50 → 0.50 |
+
+Why R2 still misses it: BM25 ranks `RS:Rz24` only 36th for Q21. "rz" is now in 106 chunks and "24" in 21, and "Rundschreibens", "2025" and "2" match other chunks better. Hybrid fuses only the top 30 of each retriever (`candidates_per_retriever`), and dense rank 6 alone does not reach the fused top 12.
+
+**The other changes are noise, not effect.** All 31 margin-number embeddings changed, so the ranking of circular chunks shifted for many questions: 24 new generations in R1 and 22 in R2, although the set of sources changed for only 9 (R1) and 6 (R2) questions. The others changed order only; R2 Q27 kept the same references, with parts of one reference reordered. On order-only rows a question's faithfulness moved by 0.115 (R1) and 0.087 (R2) on average, by up to ±0.50, and answer correctness by 0.078 and 0.083: the spread of one re-generation and re-judging. Without Q21 the averages move within that spread (R1: correctness 0.65 → 0.70, faithfulness 0.91 → 0.93; R2: correctness 0.70 → 0.69, faithfulness 0.92 → 0.93), so no claim is made from them. Rows whose prompt did not change reproduce exactly (cache).
+
+**Result.** The change works for dense retrieval (R1: Q21 answered, status 32/32) but not for hybrid retrieval (R2), which the app uses. A searchable number is not enough when ranking decides; follow-up 2 looks up passages the question names by number instead.
+
 ## Appendix: how to reproduce
 
 ```bash

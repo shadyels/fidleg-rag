@@ -33,6 +33,15 @@ def tokenize(text: str) -> list[str]:
     return re.findall(r"\w+", text)
 
 
+def search_text(c: Chunk) -> str:
+    """The text that BM25 and the embeddings see. The circular's parser keeps a margin number only in
+    `locator`, so "Was regelt Rz 24?" could not find RS:Rz24: put it back in front, as "Rz 24" with a
+    space so it tokenises the way users type it. Other chunks keep `heading\ntext` unchanged, so their
+    cached embeddings stay valid."""
+    prefix = f"Rz {c.locator[2:]} · " if c.doc_id == "RS" and c.locator.startswith("Rz") else ""
+    return prefix + c.heading + "\n" + c.text
+
+
 def l2_normalize(m: np.ndarray) -> np.ndarray:
     """Unit-length rows, so a dot product is the cosine similarity. Sizes below 3072 are not
     normalised by the API."""
@@ -68,7 +77,7 @@ def save_index(chunks: list[Chunk], embeddings: np.ndarray, out_dir: Path, info:
     out_dir.mkdir(parents=True, exist_ok=True)
     pd.DataFrame([asdict(c) for c in chunks]).to_parquet(out_dir / "chunks.parquet", index=False)
     np.save(out_dir / "embeddings.npy", embeddings.astype(np.float32))
-    bm25 = BM25Okapi([tokenize(c.heading + " " + c.text) for c in chunks])
+    bm25 = BM25Okapi([tokenize(search_text(c)) for c in chunks])
     (out_dir / "bm25.pkl").write_bytes(pickle.dumps(bm25))
     git = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, cwd=ROOT)
     manifest = {
@@ -85,9 +94,9 @@ def save_index(chunks: list[Chunk], embeddings: np.ndarray, out_dir: Path, info:
 
 
 def build_index(chunks: list[Chunk], settings: Settings, out_dir: Path = INDEX_DIR, dim: int | None = None) -> dict:
-    """Embed `heading + text` of every chunk and save the index (dim defaults to settings.yaml)."""
+    """Embed the search text of every chunk and save the index (dim defaults to settings.yaml)."""
     dim = dim or settings.params["embeddings"]["output_dimensionality"]
-    emb = embed_texts([c.heading + "\n" + c.text for c in chunks], settings, "RETRIEVAL_DOCUMENT", dim)
+    emb = embed_texts([search_text(c) for c in chunks], settings, "RETRIEVAL_DOCUMENT", dim)
     info = {"embed_model": settings.embed_model, "dimension": dim, "chunking": settings.params["chunking"]}
     return save_index(chunks, emb, out_dir, info)
 
