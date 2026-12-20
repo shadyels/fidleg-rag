@@ -3,9 +3,6 @@ import re
 from dataclasses import dataclass
 
 from src.ingest.download import load_sources, raw_path
-from src.ingest.parse_akn import parse_akn
-from src.ingest.parse_report import parse_report
-from src.ingest.parse_rs import parse_rs
 
 CHARS_PER_TOKEN = 4
 SENTENCE_END = re.compile(r"(?<=[.;:])\s+")
@@ -87,6 +84,12 @@ def make_chunks(src: dict, sections: list[dict], version_date: str,
 
 def build_chunks(params: dict) -> list[Chunk]:
     """Parse every source in data/sources.yaml (already downloaded) and chunk it."""
+    # Imported here, not at module top: the app imports Chunk from this module, and the parsers
+    # need lxml/pdfplumber, which are ingestion-only (requirements-eval.txt, not on Streamlit Cloud).
+    from src.ingest.parse_akn import parse_akn
+    from src.ingest.parse_report import parse_report
+    from src.ingest.parse_rs import parse_rs
+
     chunks = []
     for src in load_sources():
         path = raw_path(src)
