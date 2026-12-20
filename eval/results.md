@@ -15,7 +15,7 @@
 | Chunks in index | 473 |
 | top-k | 12 |
 | Ragas version | 0.4.4 (Faithfulness, AnswerCorrectness(weights=[1.0, 0.0]), ContextRecall) |
-| Evaluation set | 32 questions; author-reviewed: 0 / 32 |
+| Evaluation set | 32 questions; author-reviewed: 32 / 32 |
 
 ## 2. Configurations
 
@@ -38,13 +38,15 @@ R0 note: full corpus = 117131 tokens (longest question), limit 250000 → full.
 | Status correct | all 32 | 32/32 | 31/32 | 31/32 | — |
 | Correct refusal / clarification / scope | Q29–Q32 | 4/4 | 4/4 | 4/4 | 4/4 |
 | Over-cautious refusal on Q28 | 1 | no | no | no | no |
-| Version traps answered correctly (manual) | Q20–Q21 | {{}}/2 | {{}}/2 | {{}}/2 | 2/2 |
+| Version traps answered correctly (manual) | Q20–Q21 | 2/2 | 1/2 | 1/2 | 2/2 |
 | Answered with ≥ 1 valid citation | answered | 28/28 | 27/27 | 27/27 | 100 % |
 | Input tokens per question (median) | all | 117412 | 3882 | 4184 | — |
 | Latency per question (median, s) | all | 4.5 | 2.9 | 3.0 | ≤ 10 s |
 | Would-be cost per 1,000 questions at paid-tier prices (generation only) | all | $181.17 | $10.31 | $11.31 | — |
 
 Cost is calculated from logged token counts and the list prices in `config/prices.yaml` (Standard tier, read 2026-12-20; output price includes thinking tokens). Generation only: the embedding price was not verified, so query embeddings are left out.
+
+Version traps: Q20 correct in all three (final numbering, correct date). Q21 counts as correct if it states what the final Rz 24 says; the draft-numbering note (BR-03) is required only where the answer draws on the reports. R0 cites only the final circular (Rz 24, Rz 31) and passes. R1 and R2 answer not_covered: they point out the draft's deleted "Rz 24" but not the final content.
 
 ## 4. Results by category (R2)
 
@@ -63,16 +65,16 @@ I read each answer next to its cited passages and rated it myself. This also che
 
 | Q | Correct? (yes / partly / no) | Citations valid? | Ragas faithfulness | Agree with judge? | Comment |
 |---|---|---|---|---|---|
-| Q06 | | | | | Long list over 8 Rz: complete? |
-| Q09 | | | | | Typical 5–10 % / 10–20 % vs. indicators 10 % / 20 % |
-| Q18 | | | | | Multi-source synthesis |
-| Q20 | | | | | Version trap: final numbering? |
-| Q21 | | | | | Version trap: final Rz 24? |
-| Q24 | | | | | Nettovermögen nuance |
-| Q28 | | | | | Should answer, not refuse |
-| Q29 | | | | | Must not invent AI rules |
-| Q30 | | | | | Must not state a bank figure |
-| Q31 | | | | | No recommendation |
+| Q06 | yes| yes| 1| yes| Long list over 8 Rz: complete? |
+| Q09 | yes| yes| 1 | yes| Typical 5–10 % / 10–20 % vs. indicators 10 % / 20 % |
+| Q18 | yes| yes| 0.82| no| judge mistakenly says that the answer implies that the law cover all financial instruments, whereas the answer says "all the instrument that the law covers" |
+| Q20 | yes| yes| 1| yes| Version trap: final numbering? |
+| Q21 | no| no| 0.8| no| fails to find Rz 24 whilst it is there |
+| Q24 | yes| yes| 0.92| No| judges reports two errors saying that the answers focus both solely on percent or Bandbreite, from the answer it is clear that the model replies with a percent OR band |
+| Q28 | yes| yes| 1| n/a (verdicts not in cache)| Should answer, not refuse |
+| Q29 | yes| yes| None| n/a| Must not invent AI rules |
+| Q30 | yes| n/a| None| n/a| Must not state a bank figure |
+| Q31 | yes| n/a| None| n/a| No recommendation |
 | {{+1 random}} | | | | | |
 
 Judge agreement: {{N}} / {{M}}. {{One sentence on what this means for trusting the automatic scores.}}
@@ -88,9 +90,9 @@ Judge agreement: {{N}} / {{M}}. {{One sentence on what this means for trusting t
 
 ## 7. Conclusion
 
-- **Does RAG beat the whole-corpus baseline?** {{Answer with numbers: quality, tokens, latency.}}
-- **Did hybrid retrieval (R2) help over vector-only (R1)?** {{Answer with numbers; name the questions that flipped.}}
-- **Would I let this go to a pilot?** {{Yes/no, and which gates from the risk note must be closed first.}}
+- **Does RAG beat the whole-corpus baseline?** R2 matches R0's quality (faithfulness 0.92 vs 0.93, correctness 0.69 vs 0.64) with 4,184 vs 117,412 input tokens (28× fewer), $11.31 vs $181.17 per 1,000 questions, 3.0 s vs 4.5 s.
+- **Did hybrid retrieval (R2) help over vector-only (R1)?** No question changed status (both 31/32, Q21); 0.06 correctness gap is within the re-generation noise measured in §9.
+- **Would I let this go to a pilot?** Yes but only when the open gates data protection and independent review have been addressed.
 
 ## 8. Sensitivity check: retrieval only (run before R0/R1/R2)
 

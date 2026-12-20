@@ -53,9 +53,9 @@ def cached_verdicts(judge_model: str) -> list:
     return [v for v in (cache[k] for k in cache.iterkeys()) if type(v).__name__ == "NLIStatementOutput"]
 
 
-def page(row: dict, expected: str, verdicts: list | None, by_ref: dict[str, list]) -> list[str]:
-    """One question: answer, verdicts, then every supplied passage (R1/R2: the judge saw all of
-    them, spec §9), cited ones open, the rest folded. A section with several chunks is shown whole:
+def page(row: dict, expected: str, verdicts: list | None, by_ref: dict[str, list], only_cited: bool) -> list[str]:
+    """One question: answer, verdicts, then the passages the judge saw (spec §9: R1/R2 all supplied
+    ones, cited open and the rest folded; R0 only the cited ones, not the whole corpus). A section with several chunks is shown whole:
     the run stores ref_keys, not chunk ids."""
     g, s = row["gen"], row["ragas"]
     out = [f"## {row['id']} ({row['category']})", "",
@@ -72,6 +72,8 @@ def page(row: dict, expected: str, verdicts: list | None, by_ref: dict[str, list
     out += ["", "**Passages supplied** (S-number, ref_key):"]
     for ref in dict.fromkeys(g["sources"]):
         nums = [f"S{i}" for i, r in enumerate(g["sources"], 1) if r == ref]
+        if only_cited and not cited & set(nums):
+            continue
         text = "\n\n".join(f"*{c.heading}* ({c.numbering})\n\n{c.text}" for c in by_ref.get(ref, []))
         label = f"{', '.join(nums)} · {ref}"
         out.append(f"\n> **{label} (cited)**\n>\n> " + text.replace("\n", "\n> ") if cited & set(nums)
@@ -101,7 +103,7 @@ def main() -> int:
         if not a.ids or row["id"] in a.ids:
             ans = row["gen"]["answer"]
             found = find_verdicts(ans, row["ragas"]["faithfulness"], outputs, list(rivals[row["id"]] - {ans}))
-            lines += page(row, expected[row["id"]], found, by_ref)
+            lines += page(row, expected[row["id"]], found, by_ref, only_cited=a.config == "R0")
     path = ROOT / "eval" / "runs" / a.run / f"spotcheck_{a.config}.md"
     path.write_text("\n".join(lines), encoding="utf-8")
     print(f"Written: {path}")
