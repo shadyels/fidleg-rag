@@ -123,6 +123,26 @@ Owner decisions 2026-12-19: generation on the paid Gemini tier; judge `nvidia/ne
 - [x] Before/after per changed question (Q21 at least) for results.md: §9, from `python -m eval.compare`.
   - **Result:** R1 Q21 `not_covered` → answered (`RS:Rz24` at rank 6), status 31/32 → 32/32. R2 Q21 still `not_covered`: BM25 ranks `RS:Rz24` 36th, outside the 30 candidates RRF fuses. Other score changes are within re-generation noise (§9). The app uses R2, so the gap stays until follow-up 2.
 
+## 🔄 Follow-up 2: look up passages named by number — `fix/rz-lookup` (owner decision 2026-12-20)
+**Why:** searchable text fixed Q21 for dense retrieval (R1: `RS:Rz24` at rank 6, answered) but not for hybrid (R2: still `not_covered`). BM25 ranks `RS:Rz24` only 36th for Q21: "rz" is in 106 chunks, "24" in 21, and "Rundschreibens", "2025", "2" match other chunks better. Hybrid fuses only the top 30 per retriever, and dense rank 6 alone doesn't reach the fused top 12. The app uses the hybrid path, so the demo would still miss "Was regelt Rz 24?". Ranking can't be trusted with an exact reference; a named passage is looked up instead.
+
+Owner decisions (2026-12-20):
+- A passage the question names goes to rank 1 (also when it was already retrieved); the lowest-ranked retrieved chunks drop out, so top-k stays 12. At most 6 looked-up chunks per question.
+- Forms: "Rz 24", "Rz24", "Rz. 24", "Randziffer(n)", ranges and lists ("Rz 8, 9–11 und 26"); "Art. N" / "Artikel N"; "Anhang N"; law names FIDLEG/FIDLEV and the full German names.
+- "Rz N" means the **final** circular only (BR-03). The reports' draft numbers still arrive through normal retrieval, so the answer can point out the difference.
+- An article or annex without a law name is looked up in **both** laws; if both laws are named, every article is looked up in both.
+
+**Finding: an article number alone is ambiguous.** FIDLEG and FIDLEV both number their articles from 1, so "Art. 8" names two different provisions. The lookup doesn't choose: it hands both to the model, labelled `doc=FIDLEG` / `doc=FIDLEV`, and the system prompt's `clarification_needed` rule decides. The prompt has no rule for this case specifically, and no question in the evaluation set tests it (only Q21 names a passage), so it was probed:
+- Probe (2026-12-20, one call, R2 path, prompt 1.0), "Was regelt Art. 8?": sources `FIDLEG:Art8` at rank 1 and `FIDLEV:Art8` at rank 2. Status `clarification_needed`: "Meinen Sie Art. 8 FIDLEG oder Art. 8 FIDLEV?", with the two options "Art. 8 FIDLEG (Informationspflichten der Finanzdienstleister, Basisinformationsblatt, Prospekt, Werbung)" and "Art. 8 FIDLEV (Information über die Kosten)". Both descriptions match the article texts.
+- Without the lookup both articles were already retrieved (ranks 6 and 7): article chunks carry their number in the heading ("Art. 8 Inhalt und Form der Information"), circular chunks didn't. For articles the lookup mainly secures and orders; for margin numbers it is what finds them.
+- No prompt change: the probe showed the intended behaviour. One probe is not a measurement; an evaluation question for it would be the owner's to add.
+
+- [x] `src/retrieve.py`: `named_refs` + `with_named`, applied in `dense()` and `hybrid()` (R1 and R2 still differ only in the retrieval function); tests incl. "die Art seiner Anlageberatung" (Q05) → no lookup. In the evaluation set only Q21 names a passage (checked offline): every other row stays identical.
+- [x] `python -m eval.run_eval --config R1` and `--config R2` (judge Super-VL, as in follow-up 1): only Q21 changes.
+  - Runs `20261220-101824` (R1) and `20261220-102600` (R2): one new generation each (Q21), every other row a cache hit; about 7 and 3.5 min.
+- [x] Before/after for Q21 in results.md: §10.
+  - **Result:** R2 Q21 `not_covered` → answered (`RS:Rz24` at rank 1), status 31/32 → 32/32, source_recall 0.50 → 1.00; R1 stays answered (rank 6 → 1). Both answers match the text of Rz 24. **Open for the owner (M5, manual version-trap check):** neither answer mentions that the consultation report's "Rz 24 … wird gestrichen" refers to the draft, although `ANH:3.7.3` is among the sources (R1 rank 5, R2 rank 4). Q21's expected answer has that note; BR-03 asks for it where the reports use draft numbering.
+
 ## ⏳ M5/M6 prep: write-up — `feat/m6-writeup`
 - [ ] Tell the evaluation story in `eval/results.md` §6 and the README "How it was built": the evaluation caught a retrieval gap (Finding 1), here is the cause, here is the before and after. A found and documented weakness, with M4's numbers kept as the headline and the fix shown separately. Also the judge-context bug: found by reading the judge's verdicts, fixed before any number was reported.
 - [ ] `eval/results.md` §1–4 and README data placeholders filled from the run only
