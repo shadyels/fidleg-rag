@@ -87,4 +87,6 @@ def test_compare_lists_only_questions_whose_retrieval_changed():
     md = compare(before, after, {"Q01": ["RS:Rz1"], "Q21": ["RS:Rz24", "ANH:3.7.3"]})
     assert "| Status correct | 1/2 | 2/2 |" in md
     assert "| Q21 | +RS:Rz24 / −RS:Rz3 | 0.50 → 1.00 | not_covered → answered | True → True | — → 1.00 · — → — · — → — |" in md
-    assert "| Q01 |" not in md   # same sources before and after: not listed
+    assert "| Q01 |" not in md   # same sources and answer before and after: not listed
+    after["R1"][0]["gen"] = {**after["R1"][0]["gen"], "answer": "neu"}  # same ref_keys, parts reordered
+    assert "| Q01 | +— / −— |" in compare(before, after, {"Q01": ["RS:Rz1"], "Q21": ["RS:Rz24"]})

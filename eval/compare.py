@@ -2,7 +2,7 @@
 `python -m eval.compare <before_run> <after_run> [<after_run> …]`
 
 Written for the margin-number follow-up (results.md §9): the §3 cells per configuration, then every
-question whose retrieved sources changed. A configuration is compared when both sides finished it.
+question whose sources or answer changed. A configuration is compared when both sides finished it.
 """
 import sys
 
@@ -20,7 +20,7 @@ def _score(x: float | None) -> str:
 
 
 def compare(before: dict[str, list[dict]], after: dict[str, list[dict]], expected: dict[str, list[str]]) -> str:
-    """Markdown: aggregate cells, then one line per question whose retrieved ref_key list changed."""
+    """Markdown: aggregate cells, then one line per question whose sources or answer changed."""
     out = []
     for config in [c for c in after if c in before]:
         hb, ha = headline(before[config]), headline(after[config])
@@ -32,8 +32,8 @@ def compare(before: dict[str, list[dict]], after: dict[str, list[dict]], expecte
         for a in after[config]:
             b = old[a["id"]]
             rb, ra = [r["ref_key"] for r in b["retrieved"]], [r["ref_key"] for r in a["retrieved"]]
-            if rb == ra:
-                continue
+            if rb == ra and a["gen"]["answer"] == b["gen"]["answer"]:
+                continue  # same prompt → cache hit → same answer. Parts of one ref_key can swap places: same keys, new prompt
             exp = expected[a["id"]]
             recall = f"{source_recall(rb, exp):.2f} → {source_recall(ra, exp):.2f}" if exp else "n/a"
             added = ", ".join(sorted(set(ra) - set(rb))) or "—"
