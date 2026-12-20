@@ -3,6 +3,7 @@ Ragas judge scores. Ragas and openai are imported inside the judge functions, so
 and the sensitivity check don't need them."""
 import asyncio
 import math
+from pathlib import Path
 from typing import Callable
 
 from src.config import NVIDIA_BASE_URL, ROOT, Settings
@@ -81,7 +82,12 @@ def judge_llm(settings: Settings, model: str):
     # and the openai client backs off on 429. Add spacing if NVIDIA 429s.
     client = AsyncOpenAI(base_url=NVIDIA_BASE_URL, api_key=settings.nvidia_api_key, timeout=300, max_retries=3)
     return llm_factory(model, client=client, max_tokens=32768,
-                       cache=DiskCacheBackend(str(ROOT / "data" / "cache" / "ragas" / model.replace("/", "_"))))
+                       cache=DiskCacheBackend(str(judge_cache_dir(model))))
+
+
+def judge_cache_dir(model: str) -> Path:
+    """One folder per judge model (see judge_llm). Also read by eval/spotcheck_view.py."""
+    return ROOT / "data" / "cache" / "ragas" / model.replace("/", "_")
 
 
 def ragas_scores(llm, question: str, answer: str, contexts: list[str], reference: str,

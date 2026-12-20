@@ -1,8 +1,11 @@
 """Offline checks for the M4 evaluation logic: no API calls, no judge."""
+from types import SimpleNamespace
+
 from eval.compare import compare
 from eval.metrics import choose_judge, citation_valid, status_correct
 from eval.report import cost_per_1000, section3, section4
 from eval.run_eval import judge_contexts, r0_decision
+from eval.spotcheck_view import find_verdicts
 from src.config import Settings
 from src.ingest.chunk import Chunk
 
@@ -99,3 +102,17 @@ def test_compare_lists_only_questions_whose_retrieval_changed():
     assert "| Q01 |" not in md   # same sources and answer before and after: not listed
     after["R1"][0]["gen"] = {**after["R1"][0]["gen"], "answer": "neu"}  # same ref_keys, parts reordered
     assert "| Q01 | +— / −— |" in compare(before, after, {"Q01": ["RS:Rz1"], "Q21": ["RS:Rz24"]})
+
+
+def test_spotcheck_finds_the_verdicts_of_this_answer():
+    v = lambda statement, verdict: SimpleNamespace(statement=statement, verdict=verdict)
+    other = SimpleNamespace(statements=[v("Art. 8 regelt die Kosteninformation", 1), v("Etwas anderes", 0)])
+    mine = SimpleNamespace(statements=[v("Rz 24 verlangt Massnahmen gegen Interessenkonflikte", 1),
+                                       v("Eigene Finanzinstrumente dürfen nicht begünstigt werden", 0)])
+    wrong_score = SimpleNamespace(statements=[v("Rz 24 verlangt Massnahmen gegen Interessenkonflikte", 1)])
+    answer = "Rz 24 verlangt Massnahmen gegen Interessenkonflikte; eigene Finanzinstrumente dürfen nicht begünstigt werden."
+    assert find_verdicts(answer, 0.5, [other, wrong_score, mine]) is mine.statements  # score 0.5, most shared words
+    assert find_verdicts(answer, None, [mine]) is None                                 # not graded: nothing to show
+    assert find_verdicts(answer, 1.0, [other]) is None                                  # same score, unrelated words
+    assert find_verdicts(answer, 0.5, [mine], rivals=["Rz 24 verlangt Massnahmen gegen Interessenkonflikte. "
+                                                       "Eigene Finanzinstrumente dürfen nicht begünstigt werden."]) is None
