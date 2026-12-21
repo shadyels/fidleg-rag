@@ -5,12 +5,13 @@ from google.genai import errors
 
 from src import llm
 
-PARAMS = {"rate_limit": {"min_seconds_between_calls": 0, "max_retries": 3}}
+PARAMS = {"rate_limit": {"requests_per_minute": 5, "min_seconds_between_calls": 0, "max_retries": 3}}
 
 
 @pytest.fixture(autouse=True)
 def no_sleep(monkeypatch):
     monkeypatch.setattr(llm.time, "sleep", lambda s: None)
+    monkeypatch.setattr(llm, "_calls", {})  # each test starts with empty rate-limit windows
 
 
 def _failing(codes):
@@ -39,17 +40,40 @@ def test_does_not_retry_client_errors():
         llm.call_with_retry(call, PARAMS, "test")
 
 
-def test_spacing_is_per_model(monkeypatch):
-    """An embedding call must not delay the generation call after it: only a repeat call to
-    the same model waits out min_seconds_between_calls."""
+def _fake_clock(monkeypatch) -> tuple[list[float], list[float]]:
+    """A clock that only moves when the test moves it or when the code sleeps."""
     clock, sleeps = [1000.0], []
     monkeypatch.setattr(llm.time, "monotonic", lambda: clock[0])
-    monkeypatch.setattr(llm.time, "sleep", lambda s: sleeps.append(s))
-    monkeypatch.setattr(llm, "_last_call", {})
-    params = {"rate_limit": {"min_seconds_between_calls": 13, "max_retries": 3}}
-    llm.call_with_retry(lambda: "ok", params, "test", model="a")
-    llm.call_with_retry(lambda: "ok", params, "test", model="b")
+
+    def sleep(s):
+        sleeps.append(s)
+        clock[0] += s
+    monkeypatch.setattr(llm.time, "sleep", sleep)
+    return clock, sleeps
+
+
+def test_window_is_per_model(monkeypatch):
+    """5 calls to a model within 60 s go out at once; the 6th waits until the oldest is 60 s old.
+    Another model has its own window: embedding the query never delays generation."""
+    clock, sleeps = _fake_clock(monkeypatch)
+    for _ in range(5):  # at 1000, 1001, ..., 1004
+        llm.call_with_retry(lambda: "ok", PARAMS, "test", model="a")
+        clock[0] += 1
+    llm.call_with_retry(lambda: "ok", PARAMS, "test", model="b")
     assert sleeps == []
+    llm.call_with_retry(lambda: "ok", PARAMS, "test", model="a")  # at 1005: oldest is 5 s old
+    assert sleeps == [pytest.approx(55)]
+    clock[0] += 1  # at 1061: the second call (1001) is now 60 s old, so the 7th goes out at once
+    llm.call_with_retry(lambda: "ok", PARAMS, "test", model="a")
+    assert sleeps == [pytest.approx(55)]
+
+
+def test_min_gap_still_applies(monkeypatch):
+    """R0 spaces whole-corpus prompts by the TPM limit through min_seconds_between_calls
+    (eval/run_eval.py), on top of the window."""
+    clock, sleeps = _fake_clock(monkeypatch)
+    params = {"rate_limit": {**PARAMS["rate_limit"], "min_seconds_between_calls": 13}}
+    llm.call_with_retry(lambda: "ok", params, "test", model="a")
     clock[0] += 1
     llm.call_with_retry(lambda: "ok", params, "test", model="a")
     assert sleeps == [pytest.approx(12)]

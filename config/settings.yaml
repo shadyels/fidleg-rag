@@ -15,8 +15,9 @@ retrieval:
 generation:
   temperature: 0.0
   prompt_file: prompts/system_prompt.md
-rate_limit:
-  min_seconds_between_calls: 13
+rate_limit:                        # limiter only: no answer or eval number depends on it
+  requests_per_minute: 5           # per model, 60 s sliding window (Helium free tier: 5 RPM)
+  min_seconds_between_calls: 0     # R0 raises this to its TPM gap (eval/run_eval.py)
   max_retries: 3
 eval:
   configs: [R0, R1, R2]
