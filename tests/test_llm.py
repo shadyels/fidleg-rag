@@ -39,6 +39,22 @@ def test_does_not_retry_client_errors():
         llm.call_with_retry(call, PARAMS, "test")
 
 
+def test_spacing_is_per_model(monkeypatch):
+    """An embedding call must not delay the generation call after it: only a repeat call to
+    the same model waits out min_seconds_between_calls."""
+    clock, sleeps = [1000.0], []
+    monkeypatch.setattr(llm.time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(llm.time, "sleep", lambda s: sleeps.append(s))
+    monkeypatch.setattr(llm, "_last_call", {})
+    params = {"rate_limit": {"min_seconds_between_calls": 13, "max_retries": 3}}
+    llm.call_with_retry(lambda: "ok", params, "test", model="a")
+    llm.call_with_retry(lambda: "ok", params, "test", model="b")
+    assert sleeps == []
+    clock[0] += 1
+    llm.call_with_retry(lambda: "ok", params, "test", model="a")
+    assert sleeps == [pytest.approx(12)]
+
+
 def test_generate_json_second_call_is_cache_hit(tmp_path, monkeypatch):
     calls = []
     usage = SimpleNamespace(prompt_token_count=100, candidates_token_count=20, thoughts_token_count=None)

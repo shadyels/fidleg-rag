@@ -2,6 +2,8 @@
 
 Why here and not in each caller: the free tier punishes bursts (HTTP 429). Every API call
 (embeddings and generation) goes through call_with_retry so the limit is enforced once.
+The free tier limits each model separately, so the spacing is kept per model: embedding the
+query must not delay the generation call that follows it.
 """
 import hashlib
 import json
@@ -19,7 +21,10 @@ log = logging.getLogger(__name__)
 T = TypeVar("T")
 CACHE_DIR = ROOT / "data" / "cache" / "llm"
 _client: genai.Client | None = None
-_last_call = 0.0
+# ponytail: per process, no lock. Two users within min_seconds_between_calls still queue on
+# generation (intended: protects the free-tier RPM); a race may send both at once, and the 429
+# backoff below handles that. Upgrade: one threading.Lock per model if concurrent users matter.
+_last_call: dict[str, float] = {}
 
 
 def client(settings: Settings) -> genai.Client:
@@ -32,16 +37,16 @@ def client(settings: Settings) -> genai.Client:
     return _client
 
 
-def call_with_retry(fn: Callable[[], T], params: dict, what: str) -> T:
-    """Run fn() at most once per min_seconds_between_calls; retry HTTP 429 and 5xx with
-    exponential backoff plus jitter, up to max_retries attempts. Other errors raise at once."""
-    global _last_call
+def call_with_retry(fn: Callable[[], T], params: dict, what: str, model: str = "") -> T:
+    """Run fn() at most once per min_seconds_between_calls for the same model; retry HTTP 429
+    and 5xx with exponential backoff plus jitter, up to max_retries attempts. Other errors raise
+    at once. Spacing is per model because the free tier limits each model separately."""
     rl = params["rate_limit"]
     for attempt in range(1, rl["max_retries"] + 1):
-        wait = rl["min_seconds_between_calls"] - (time.monotonic() - _last_call)
+        wait = rl["min_seconds_between_calls"] - (time.monotonic() - _last_call.get(model, 0.0))
         if wait > 0:
             time.sleep(wait)
-        _last_call = time.monotonic()
+        _last_call[model] = time.monotonic()
         try:
             return fn()
         except errors.APIError as e:
@@ -76,7 +81,8 @@ def generate_json(settings: Settings, system: str, user: str, prompt_version: st
                     thinking_config=types.ThinkingConfig(thinking_level=level) if level else None))
             return r, time.monotonic() - start
 
-        r, latency = call_with_retry(call, settings.params, f"generate {settings.gen_model}")
+        r, latency = call_with_retry(call, settings.params, f"generate {settings.gen_model}",
+                                     model=settings.gen_model)
         u = r.usage_metadata
         out = {"text": r.text or "", "input_tokens": u.prompt_token_count or 0,
                "output_tokens": u.candidates_token_count or 0,

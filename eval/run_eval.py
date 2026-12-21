@@ -54,9 +54,9 @@ def r0_token_check(chunks: list[Chunk], questions: list[dict], settings: Setting
     c = client(settings)
     tokens = call_with_retry(lambda: c.models.count_tokens(
         model=settings.gen_model, contents=[system, format_sources(chunks, longest)]),
-        settings.params, "count_tokens").total_tokens
+        settings.params, "count_tokens", model=settings.gen_model).total_tokens
     context = call_with_retry(lambda: c.models.get(model=settings.gen_model), settings.params,
-                              "models.get").input_token_limit
+                              "models.get", model=settings.gen_model).input_token_limit
     tpm = settings.params["eval"]["r0_max_input_tokens"]
     return {"tokens": tokens, "tpm": tpm, "context": context, "limit": min(tpm, context),
             "mode": r0_decision(tokens, tpm, context)}
