@@ -43,6 +43,7 @@ Owner decisions 2026-12-19, made before M3b froze the parameters.
   - `high`: correct, 12–19 s (Q20 not run: HTTP 503).
   - → **`low`**, the lowest level that passes. The probe has only three questions; M4 is the real test.
 - [x] Rate limit for the Helium free tier (5 RPM, 20 RPD): 13 s between calls, 3 attempts (spec §8 said 4 s and 6 attempts).
+  - Changed 2026-12-21 (owner decision, PR #14): a 60 s sliding window per model, 5 calls (`requests_per_minute`), instead of the fixed 13 s gap. Profile of 3 fresh answers (medians): generation 3.78 s, query embedding 0.34 s, everything else < 0.01 s; total 4.12 s.
 - [x] M2 gate re-run on Helium `low`: Q04, Q18 and Q20 `answered`, all citations valid, cache hits.
 - [x] Judge (option A): `nvidia/nemotron-3-ultra-550b-a55b` passed a one-call probe. It graded the Q20 version trap correctly, honoured the JSON schema, and took 37 s.
   - `moonshotai/kimi-k3.1-pro` timed out (300 s).
