@@ -2,9 +2,12 @@
 
 Why here and not in each caller: the free tier punishes bursts (HTTP 429). Every API call
 (embeddings and generation) goes through call_with_retry so the limit is enforced once.
-The free tier limits each model separately, so the spacing is kept per model: embedding the
-query must not delay the generation call that follows it.
+The free tier limits each model separately (e.g. 5 requests per minute), so each model has its
+own 60 s sliding window: up to requests_per_minute calls go out at once, the next one waits until
+the oldest of them is 60 s old. Embedding the query never delays the generation call after it, and
+a second question shortly after the first does not wait unless the window is full.
 """
+import collections
 import hashlib
 import json
 import logging
@@ -21,10 +24,10 @@ log = logging.getLogger(__name__)
 T = TypeVar("T")
 CACHE_DIR = ROOT / "data" / "cache" / "llm"
 _client: genai.Client | None = None
-# ponytail: per process, no lock. Two users within min_seconds_between_calls still queue on
-# generation (intended: protects the free-tier RPM); a race may send both at once, and the 429
-# backoff below handles that. Upgrade: one threading.Lock per model if concurrent users matter.
-_last_call: dict[str, float] = {}
+# ponytail: per process, no lock. A race between two users may let one call too many through the
+# window; the 429 backoff below handles that. Upgrade: one threading.Lock per model if concurrent
+# users matter. The window is our count, not Google's: if theirs differs, a burst may still 429.
+_calls: dict[str, collections.deque[float]] = {}  # model → times of its last requests_per_minute calls
 
 
 def client(settings: Settings) -> genai.Client:
@@ -38,15 +41,21 @@ def client(settings: Settings) -> genai.Client:
 
 
 def call_with_retry(fn: Callable[[], T], params: dict, what: str, model: str = "") -> T:
-    """Run fn() at most once per min_seconds_between_calls for the same model; retry HTTP 429
-    and 5xx with exponential backoff plus jitter, up to max_retries attempts. Other errors raise
-    at once. Spacing is per model because the free tier limits each model separately."""
+    """Run fn() at most requests_per_minute times per 60 s for the same model, and at least
+    min_seconds_between_calls apart (0 in settings; R0 raises it to stay under the TPM limit).
+    Retry HTTP 429 and 5xx with exponential backoff plus jitter, up to max_retries attempts.
+    Other errors raise at once. Per model because the free tier limits each model separately."""
     rl = params["rate_limit"]
+    calls = _calls.setdefault(model, collections.deque(maxlen=rl["requests_per_minute"]))
     for attempt in range(1, rl["max_retries"] + 1):
-        wait = rl["min_seconds_between_calls"] - (time.monotonic() - _last_call.get(model, 0.0))
+        now = time.monotonic()
+        wait = calls[0] + 60 - now if len(calls) == calls.maxlen else 0.0  # window full: oldest must age out
+        if calls:
+            wait = max(wait, calls[-1] + rl["min_seconds_between_calls"] - now)
         if wait > 0:
+            log.info("%s: rate limit, waiting %.1f s", what, wait)
             time.sleep(wait)
-        _last_call[model] = time.monotonic()
+        calls.append(time.monotonic())  # a full deque drops its oldest entry
         try:
             return fn()
         except errors.APIError as e:

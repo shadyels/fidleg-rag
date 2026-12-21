@@ -148,7 +148,7 @@ Default `top_k = 8` (in `settings.yaml`). R1 = `dense`, R2 = `hybrid`. **Change 
 
 - One `genai.Client(api_key=settings.google_api_key)`; never print the key.
 - Disk cache: key = `sha256(model, prompt_version, full request)`. Cache hits make no API call (EN-01, criterion 3).
-- Rate limiting: a minimum interval between calls (`settings.min_seconds_between_calls`, start at 4 s). Retry 429/5xx with exponential backoff and jitter, up to 6 attempts. Log every retry.
+- Rate limiting: a minimum interval between calls (`settings.min_seconds_between_calls`, start at 4 s). Retry 429/5xx with exponential backoff and jitter, up to 6 attempts. Log every retry. (Changed: a 60 s window of `requests_per_minute` calls per model, plus the optional gap; see roadmap.)
 - Log per call: model, input tokens, output tokens, latency, cache hit yes/no. Read token counts from the response's usage metadata.
 
 ## 9. Evaluation (`eval/`)
