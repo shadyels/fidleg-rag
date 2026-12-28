@@ -11,12 +11,13 @@ import collections
 import hashlib
 import json
 import logging
-import random
 import time
 from typing import Callable, TypeVar
 
+import httpx2  # the HTTP library google-genai uses: connection errors arrive as its exceptions
 from google import genai
 from google.genai import errors, types
+from tenacity import RetryCallState, Retrying, retry_if_exception, stop_after_attempt, wait_exponential_jitter
 
 from src.config import ROOT, Settings
 
@@ -40,31 +41,49 @@ def client(settings: Settings) -> genai.Client:
     return _client
 
 
+def _wait_for_slot(model: str, rl: dict, what: str) -> None:
+    """Block until the model's 60 s window has room and the last call is at least
+    min_seconds_between_calls old, then take the slot."""
+    calls = _calls.setdefault(model, collections.deque(maxlen=rl["requests_per_minute"]))
+    now = time.monotonic()
+    wait = calls[0] + 60 - now if len(calls) == calls.maxlen else 0.0  # window full: oldest must age out
+    if calls:
+        wait = max(wait, calls[-1] + rl["min_seconds_between_calls"] - now)
+    if wait > 0:
+        log.info("%s: rate limit, waiting %.1f s", what, wait)
+        time.sleep(wait)
+    calls.append(time.monotonic())  # a full deque drops its oldest entry
+
+
+def _retryable(e: BaseException) -> bool:
+    """Worth another try: rate limit, server error, or a connection that failed, timed out or dropped.
+    Anything else (wrong key, wrong model ID, bad request) fails the same way every time."""
+    if isinstance(e, errors.APIError):
+        return e.code == 429 or e.code >= 500
+    return isinstance(e, (httpx2.TimeoutException, httpx2.NetworkError, httpx2.RemoteProtocolError))
+
+
 def call_with_retry(fn: Callable[[], T], params: dict, what: str, model: str = "") -> T:
     """Run fn() at most requests_per_minute times per 60 s for the same model, and at least
     min_seconds_between_calls apart (0 in settings; R0 raises it to stay under the TPM limit).
-    Retry HTTP 429 and 5xx with exponential backoff plus jitter, up to max_retries attempts.
-    Other errors raise at once. Per model because the free tier limits each model separately."""
+    Retry what _retryable() allows with exponential backoff plus jitter, up to max_retries attempts;
+    then the original error is raised. tenacity here, not the SDK's own retry option: that one
+    retries inside fn(), where attempts would skip the rate limit and backoff would count as latency."""
     rl = params["rate_limit"]
-    calls = _calls.setdefault(model, collections.deque(maxlen=rl["requests_per_minute"]))
-    for attempt in range(1, rl["max_retries"] + 1):
-        now = time.monotonic()
-        wait = calls[0] + 60 - now if len(calls) == calls.maxlen else 0.0  # window full: oldest must age out
-        if calls:
-            wait = max(wait, calls[-1] + rl["min_seconds_between_calls"] - now)
-        if wait > 0:
-            log.info("%s: rate limit, waiting %.1f s", what, wait)
-            time.sleep(wait)
-        calls.append(time.monotonic())  # a full deque drops its oldest entry
-        try:
-            return fn()
-        except errors.APIError as e:
-            retryable = e.code == 429 or e.code >= 500
-            if not retryable or attempt == rl["max_retries"]:
-                raise
-            delay = min(60, 2 ** attempt) + random.uniform(0, 1)
-            log.warning("%s: HTTP %s, retry %d/%d in %.1f s", what, e.code, attempt, rl["max_retries"] - 1, delay)
-            time.sleep(delay)
+
+    def attempt() -> T:
+        _wait_for_slot(model, rl, what)  # inside the retry: every attempt uses a slot
+        return fn()
+
+    def log_retry(state: RetryCallState) -> None:
+        e = state.outcome.exception()
+        reason = f"HTTP {e.code}" if isinstance(e, errors.APIError) else type(e).__name__
+        log.warning("%s: %s, retry %d/%d in %.1f s", what, reason, state.attempt_number,
+                    rl["max_retries"] - 1, state.next_action.sleep)
+
+    return Retrying(stop=stop_after_attempt(rl["max_retries"]),
+                    wait=wait_exponential_jitter(initial=2, max=60, jitter=1),
+                    retry=retry_if_exception(_retryable), before_sleep=log_retry, reraise=True)(attempt)
 
 
 def generate_json(settings: Settings, system: str, user: str, prompt_version: str, schema: dict) -> dict:

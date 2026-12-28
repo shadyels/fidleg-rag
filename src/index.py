@@ -68,7 +68,9 @@ def embed_texts(texts: list[str], settings: Settings, task_type: str, dim: int) 
                 config=types.EmbedContentConfig(task_type=task_type, output_dimensionality=dim)),
             settings.params, f"embed {len(batch)} texts", model=settings.embed_model)
         for i, emb in zip(batch, result.embeddings):
-            np.save(paths[i], np.array(emb.values, dtype=np.float32))
+            tmp = paths[i].with_suffix(".tmp.npy")  # write then rename: an interrupted run leaves no corrupt entry
+            np.save(tmp, np.array(emb.values, dtype=np.float32))
+            tmp.replace(paths[i])
     return l2_normalize(np.stack([np.load(p) for p in paths]))
 
 
