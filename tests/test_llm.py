@@ -1,5 +1,6 @@
 from types import SimpleNamespace
 
+import httpx2
 import pytest
 from google.genai import errors
 
@@ -40,6 +41,18 @@ def test_does_not_retry_client_errors():
         llm.call_with_retry(call, PARAMS, "test")
 
 
+@pytest.mark.parametrize("error", [httpx2.ConnectError, httpx2.ReadTimeout, httpx2.RemoteProtocolError])
+def test_retries_connection_errors(error):
+    outcomes = [error("x"), "ok"]
+
+    def call():
+        out = outcomes.pop(0)
+        if isinstance(out, Exception):
+            raise out
+        return out
+    assert llm.call_with_retry(call, PARAMS, "test") == "ok"
+
+
 def _fake_clock(monkeypatch) -> tuple[list[float], list[float]]:
     """A clock that only moves when the test moves it or when the code sleeps."""
     clock, sleeps = [1000.0], []
@@ -66,6 +79,17 @@ def test_window_is_per_model(monkeypatch):
     clock[0] += 1  # at 1061: the second call (1001) is now 60 s old, so the 7th goes out at once
     llm.call_with_retry(lambda: "ok", PARAMS, "test", model="a")
     assert sleeps == [pytest.approx(55)]
+
+
+def test_every_retry_uses_a_rate_limit_slot(monkeypatch):
+    """The retry wraps the rate limit, not the other way round: with room for 1 call per 60 s, the
+    second attempt waits for the backoff and then for the rest of the window."""
+    clock, sleeps = _fake_clock(monkeypatch)
+    params = {"rate_limit": {**PARAMS["rate_limit"], "requests_per_minute": 1}}
+    llm.call_with_retry(_failing([429]), params, "test", model="a")
+    backoff, slot = sleeps
+    assert 2 <= backoff <= 3
+    assert backoff + slot == pytest.approx(60)
 
 
 def test_min_gap_still_applies(monkeypatch):
